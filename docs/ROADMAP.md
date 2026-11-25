@@ -1,6 +1,6 @@
 # Plan de développement
 
-**Statut : P0 engagée, gate non atteint ; voir les résultats dans [AUDIT.md](AUDIT.md#7-prototype-pi-rpc--26-novembre-2026).** Les étapes de conception 01–08 sont terminées ; aucun moteur ni benchmark local n’a été validé. Ce fichier remplace la roadmap provisoire et fait autorité sur les versions. Chaque case est à cocher uniquement avec preuve réelle ; un blocage doit être signalé, pas transformé en succès.
+**Statut : P0 validée pour le développement sur fixture synthétique ; gate des projets réels non atteint.** Résultats et limites dans [AUDIT.md](AUDIT.md#8-isolation-et-gates--26-novembre-2026). Chaque case décrit une preuve réelle ; les éléments facultatifs et les résultats manquants restent explicites.
 
 ## P0 — Validation technique (première mission)
 
@@ -13,9 +13,11 @@
 - [x] Examiner Agent Monitor à un commit précis : composants de graphe, parseurs, contrats, dépendances Electron et tests. Conserver l’interface et ses comportements comme références ; pas de copie de code sans clarification des droits.
 - [ ] Tester les sorties JSON de ccusage et macmon, unités, champs absents et correspondance avec les événements natifs. Éviter toute collecte de traces privées non nécessaires.
 - [ ] Vérifier les interfaces officielles Codex/Claude Code ; test distant uniquement sur données synthétiques et avec autorisation. Absence de quota ou de session : différer, sans bloquer la tranche locale.
-- [ ] Conclure : moteur unique, harness local par défaut, stack confirmée ou révisée, versions, limites et résultats. Actualiser les documents de référence ; supprimer les prototypes inutiles, garder les tests réutilisables et preuves expurgées.
+- [x] Conclure pour le périmètre synthétique : moteur unique, harness local, versions, limites et résultats documentés ; tests réutilisables conservés. Le gate des projets réels reste ouvert.
 
-**Gate P0 :** une exécution déterministe et une tâche LLM locale réussissent réellement, avec événements exploitables, contrôle d’arrêt, permissions applicables et choix justifié d’un moteur. Reprise ou réconciliation démontrée au niveau nécessaire à V0.1. Utiliser une orchestration minimale autour de Pi RPC ; ne pas maintenir deux moteurs. Si le matériel ou les outils bloquent, identifier précisément le test manquant. Les CLI distantes ne sont pas une condition de passage. Ne pas entamer la V0.1 sans bilan et validation du passage par l’utilisateur.
+**Gate P0 — développement synthétique : atteint.** Workflow déterministe et tâche documentaire synthétique réussis ; événements, annulation, réconciliation et refus des accès testés sur la politique expérimentale. L’utilisateur autorise la V0.1 sur fixtures synthétiques uniquement. Cette décision ne certifie pas l’isolation générale de la machine.
+
+**Gate projets réels et automatisation : non atteint.** Aucune exécution sur les projets réels de l’utilisateur, ni automatisation nocturne, tant qu’une isolation des lectures et écritures, du réseau, des processus et de l’annulation adaptée aux cas réels n’a pas été démontrée et validée par l’utilisateur. Aucun accès à ces projets pour les essais V0.1. Les CLI distantes ne sont pas une condition des essais synthétiques.
 
 **Aide au démarrage :** `scripts/preflight.sh` inventorie les exécutables sans installation ni réseau. `scripts/create-smoke-fixture.sh` crée un dépôt synthétique avec un commit en avance sur un remote local, une documentation volontairement obsolète et une commande vérifiable. Voir [README.md](../README.md). Ces scripts ne constituent pas le moteur d’exécution.
 
@@ -27,7 +29,7 @@
 - [ ] Créer Live (graphe, timeline, inspection, erreurs et arrêt), Library en lecture seule et historique minimal. S’inspirer d’Agent Monitor sans copier son code tant que les droits ne sont pas clarifiés ; aucune création graphique.
 - [ ] Vérifier la sécurité locale, les migrations, la reconnexion SSE, l’annulation et la persistance après redémarrage. Vérifier réellement l’UI avec Playwright.
 
-**Gate :** un workflow local réel est lancé, observable et arrêtable, puis consultable après redémarrage. Un nouveau workflow est découvert sans modification de l’UI. L’application fonctionne hors ligne ; absence d’événement ou de métrique visible comme inconnue. Pas de pages fictives pour les fonctionnalités futures.
+**Gate :** un workflow local sur fixture synthétique est lancé, observable et arrêtable, puis consultable après redémarrage. Un nouveau workflow est découvert sans modification de l’UI. L’application fonctionne hors ligne ; absence d’événement ou de métrique visible comme inconnue. Pas de pages fictives pour les fonctionnalités futures.
 
 ## V0.2 — Agents opérationnels et automatisation
 

@@ -1,6 +1,6 @@
 # Architecture et contrats
 
-**Statut :** direction Pi RPC validée par l’utilisateur ; prototype local testé, isolation complète et gate P0 encore à démontrer.
+**Statut :** Pi RPC retenu ; prototype testé sur fixture synthétique. V0.1 autorisée dans ce périmètre ; accès aux projets réels et automatisation nocturne interdits tant que leur gate de sécurité reste ouvert.
 
 L’ordre des jalons et leurs critères de passage sont définis dans [ROADMAP.md](ROADMAP.md).
 
@@ -12,7 +12,7 @@ L’ordre des jalons et leurs critères de passage sont définis dans [ROADMAP.m
 | UI | React, Vite, React Flow ; Recharts si nécessaire | Retenu |
 | API locale | Hono, REST, SSE pour le flux d’événements | Retenu |
 | Données | SQLite, JSONL, fichiers texte ; Zod aux frontières | Retenu |
-| Moteur | Orchestration locale minimale autour de Pi RPC | Direction retenue ; prototype P0, pas encore prêt pour V0.1 |
+| Moteur | Orchestration locale minimale autour de Pi RPC | Prototype P0 validé sur fixture synthétique seulement |
 | Harness local | Pi RPC ; modèle local via MLX-LM ou Ollama | Appels d’outils testés ; choix du modèle selon tâche et ressources |
 | Archon | Non retenu comme dépendance initiale | Évalué en P0 |
 | CLI distantes | Codex / Claude Code, modes non interactifs officiels | Opt-in, intégration et quotas à vérifier |

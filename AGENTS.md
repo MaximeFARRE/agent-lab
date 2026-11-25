@@ -23,4 +23,4 @@ Objectif : logiciel local, utile, simple à modifier. Réutiliser avant de const
 
 La direction retenue est une orchestration minimale autour de Pi RPC ; ne pas construire de second moteur en parallèle. L’isolation reste conditionnée aux tests d’intégration.
 
-Démarrage : exécuter exclusivement P0 dans `docs/ROADMAP.md`. N’entamer V0.1 qu’après le bilan réel et la validation de l’utilisateur. Aucun téléchargement de modèle volumineux sans accord.
+V0.1 est autorisée uniquement sur des fixtures synthétiques isolées. Aucune exécution sur les projets réels de l’utilisateur ni automatisation nocturne tant que le gate correspondant dans `docs/ROADMAP.md` n’est pas validé. Aucun téléchargement de modèle volumineux sans accord.

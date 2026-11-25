@@ -2,7 +2,7 @@
 
 > Laboratoire personnel d’agents autonomes, local-first et code-first.
 
-**Statut : P0 en cours de validation ; aucun code applicatif livré.** Résultats et tests manquants dans [docs/AUDIT.md](docs/AUDIT.md#7-prototype-pi-rpc--26-novembre-2026).
+**Statut : P0 validée pour les essais synthétiques ; utilisation sur projets réels bloquée.** Aucun code applicatif livré. Résultats dans [docs/AUDIT.md](docs/AUDIT.md#8-isolation-et-gates--26-novembre-2026).
 
 Agent Lab doit permettre de créer des agents utiles à partir de fichiers textuels, de les exécuter avec des harnesses existants, de suivre leurs actions en direct et d’évaluer leur rapport qualité/ressources. Les premiers usages sont la maintenance Git et la mise à jour contrôlée de la documentation de dépôts locaux. Le projet sert également de support de recherche reproductible et de démonstration professionnelle.
 
@@ -22,10 +22,10 @@ L’application, les données, les journaux et le calcul des statistiques resten
 ## Démarrage avec Codex
 
 1. Ouvrir ce dossier comme projet dans Codex.
-2. Lire `AGENTS.md`, puis démarrer avec la consigne ci-dessous. La phase P0 est détaillée dans [docs/ROADMAP.md](docs/ROADMAP.md).
-3. Ne commencer la V0.1 qu’après validation de P0. Les outils, dépendances et commandes applicatives seront fixés à partir des tests réels.
+2. Lire `AGENTS.md` et la feuille de route dans [docs/ROADMAP.md](docs/ROADMAP.md).
+3. La V0.1 peut commencer sur des fixtures synthétiques uniquement. Les projets réels et l’automatisation nocturne restent interdits jusqu’à validation de leur gate de sécurité.
 
-> Réalise uniquement la phase P0 de docs/ROADMAP.md, en suivant AGENTS.md. Consulte les documents utiles, réutilise l’existant, teste les intégrations localement et consigne les résultats réels. N’implémente pas encore l’application. Signale les blocages et attends ma validation avant V0.1. Aucune transmission distante de données ni installation lourde sans accord.
+Les essais reproductibles et leurs prérequis sont décrits dans [scripts/p0/README.md](scripts/p0/README.md). La V0.1 reste strictement limitée aux données synthétiques tant que le gate des projets réels est fermé.
 
 Deux aides facultatives sont fournies, sans dépendance applicative :
 
