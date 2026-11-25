@@ -2,7 +2,7 @@
 
 > Laboratoire personnel d’agents autonomes, local-first et code-first.
 
-**Statut : dépôt initial — conception terminée, P0 à faire ; aucun code applicatif livré.**
+**Statut : P0 engagée mais bloquée ; aucun code applicatif livré.** Résultats et tests manquants dans [docs/AUDIT.md](docs/AUDIT.md#5-résultats-p0--26-novembre-2026).
 
 Agent Lab doit permettre de créer des agents utiles à partir de fichiers textuels, de les exécuter avec des harnesses existants, de suivre leurs actions en direct et d’évaluer leur rapport qualité/ressources. Les premiers usages sont la maintenance Git et la mise à jour contrôlée de la documentation de dépôts locaux. Le projet sert également de support de recherche reproductible et de démonstration professionnelle.
 

@@ -1,10 +1,10 @@
 # Plan de développement
 
-**Statut initial : P0 à faire.** Les étapes de conception 01–08 sont terminées ; aucun moteur ni benchmark local n’a été validé. Ce fichier remplace la roadmap provisoire et fait autorité sur les versions. Chaque case est à cocher uniquement avec preuve réelle ; un blocage doit être signalé, pas transformé en succès.
+**Statut : P0 engagée, gate non atteint ; voir les résultats dans [AUDIT.md](AUDIT.md#5-résultats-p0--26-novembre-2026).** Les étapes de conception 01–08 sont terminées ; aucun moteur ni benchmark local n’a été validé. Ce fichier remplace la roadmap provisoire et fait autorité sur les versions. Chaque case est à cocher uniquement avec preuve réelle ; un blocage doit être signalé, pas transformé en succès.
 
 ## P0 — Validation technique (première mission)
 
-- [ ] Inventorier le matériel, l’OS, les outils installés et les modèles disponibles ; ne pas installer tous les candidats.
+- [x] Inventorier le matériel, l’OS, les outils installés et les modèles disponibles ; ne pas installer tous les candidats.
 - [ ] Épingler les versions/commits des candidats effectivement testés. Examiner leurs interfaces publiques et leurs dépendances ; respecter les portes de décision d’[AUDIT.md](AUDIT.md).
 - [ ] Tester Archon sur un workflow textuel sans IA (Git synthétique), sans modifier son code ; vérifier lancement, événements, statut, résultat, erreur et arrêt.
 - [ ] Tester Pi avec MLX-LM et un petit modèle disponible : génération, lecture d’un fichier, appel d’outil, résultat vérifié, traces et arrêt. Mesurer durée et mémoire si disponibles. Ne pas télécharger de modèle volumineux sans accord.
