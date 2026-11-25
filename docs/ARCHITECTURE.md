@@ -1,6 +1,6 @@
 # Architecture et contrats
 
-**Statut :** décisions de conception ; aucune intégration n’est encore validée sur le matériel cible.
+**Statut :** direction Pi RPC validée par l’utilisateur ; prototype local testé, isolation complète et gate P0 encore à démontrer.
 
 L’ordre des jalons et leurs critères de passage sont définis dans [ROADMAP.md](ROADMAP.md).
 
@@ -12,9 +12,9 @@ L’ordre des jalons et leurs critères de passage sont définis dans [ROADMAP.m
 | UI | React, Vite, React Flow ; Recharts si nécessaire | Retenu |
 | API locale | Hono, REST, SSE pour le flux d’événements | Retenu |
 | Données | SQLite, JSONL, fichiers texte ; Zod aux frontières | Retenu |
-| Moteur | Archon externe via interfaces publiques | Conditionnel |
-| Harness local | Pi + serveur MLX-LM sur Apple Silicon | Conditionnel |
-| Alternative | OpenCode ou orchestration minimale avec harnesses existants | Uniquement si le candidat principal échoue |
+| Moteur | Orchestration locale minimale autour de Pi RPC | Direction retenue ; prototype P0, pas encore prêt pour V0.1 |
+| Harness local | Pi RPC ; modèle local via MLX-LM ou Ollama | Appels d’outils testés ; choix du modèle selon tâche et ressources |
+| Archon | Non retenu comme dépendance initiale | Évalué en P0 |
 | CLI distantes | Codex / Claude Code, modes non interactifs officiels | Opt-in, intégration et quotas à vérifier |
 | Collecteurs | ccusage, macmon sur Apple Silicon | Retenus sous réserve de compatibilité |
 | Tests | Vitest, Playwright ; contrôle imports, types, lint et code mort | Progressif |
@@ -31,8 +31,8 @@ flowchart TD
   U[Dashboard React] <--> A
   A --> X[Execution / Registry]
   F --> X
-  X <--> E[Moteur externe retenu]
-  E --> P[Pi / MLX local]
+  X --> E[Orchestration locale minimale]
+  E --> P[Pi RPC / modèle local]
   E -. autorisation explicite .-> R[Codex / Claude Code]
   E --> M[Monitoring]
   H[macmon / ccusage] --> M
@@ -42,7 +42,7 @@ flowchart TD
   M --> A
 ```
 
-Le moteur possède l’état opérationnel. L’application possède la projection de supervision et les mesures. Ne pas lire ni écrire directement la base interne d’Archon ; utiliser les contrats publics. Si Archon ne permet pas les fonctions essentielles, le remplacer plutôt que doubler son orchestration.
+L’orchestration locale possède l’état opérationnel ; l’application en construit la projection de supervision et les mesures. Pi reste responsable de sa boucle agent et expose événements et commandes par RPC. Aucun second moteur en parallèle.
 
 ## 3. Organisation du dépôt
 
@@ -51,7 +51,6 @@ agent-lab/
   AGENTS.md
   README.md
   package.json
-  .archon/             # Si Archon confirmé ; format natif
   skills/              # SKILL.md et ressources nécessaires
   config/              # Projets, modèles, budgets et permissions
   src/
@@ -78,7 +77,7 @@ Arborescence indicative ; créer les dossiers seulement quand un besoin existe. 
 - **Agent** : rôle, instructions, skills et outils autorisés.
 - **Skill** : compétence textuelle selon [Agent Skills](https://agentskills.io/).
 - **Model / Harness** : modèle d’inférence et environnement d’exécution distincts.
-- **Workflow** : composition d’étapes, conditions, boucles et éventuellement d’agents. Format natif du moteur retenu, pas de DSL maison.
+- **Workflow** : composition d’étapes, conditions, boucles et éventuellement d’agents. Fichiers texte simples adaptés aux besoins démontrés ; ne pas anticiper de DSL généraliste.
 - **Run → Step → Attempt** : une exécution, une occurrence d’étape, une tentative (modèle + harness + version). Les loops créent des occurrences ou tentatives distinctes, liées à la définition.
 - **Event / Usage / Evaluation / Artifact** : faits observés, consommation, verdict indépendant et résultat produit.
 

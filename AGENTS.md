@@ -21,6 +21,6 @@ Objectif : logiciel local, utile, simple à modifier. Réutiliser avant de const
 - Évaluation et recherche : `docs/RESEARCH.md`
 - Ordre des travaux : `docs/ROADMAP.md`
 
-Le moteur Archon et le harness local Pi/MLX restent conditionnés aux tests d’intégration. Ne pas construire deux solutions en parallèle.
+La direction retenue est une orchestration minimale autour de Pi RPC ; ne pas construire de second moteur en parallèle. L’isolation reste conditionnée aux tests d’intégration.
 
 Démarrage : exécuter exclusivement P0 dans `docs/ROADMAP.md`. N’entamer V0.1 qu’après le bilan réel et la validation de l’utilisateur. Aucun téléchargement de modèle volumineux sans accord.

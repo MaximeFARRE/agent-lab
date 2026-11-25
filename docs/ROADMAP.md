@@ -1,21 +1,21 @@
 # Plan de développement
 
-**Statut : P0 engagée, gate non atteint ; voir les résultats dans [AUDIT.md](AUDIT.md#6-reprise-p0--26-novembre-2026).** Les étapes de conception 01–08 sont terminées ; aucun moteur ni benchmark local n’a été validé. Ce fichier remplace la roadmap provisoire et fait autorité sur les versions. Chaque case est à cocher uniquement avec preuve réelle ; un blocage doit être signalé, pas transformé en succès.
+**Statut : P0 engagée, gate non atteint ; voir les résultats dans [AUDIT.md](AUDIT.md#7-prototype-pi-rpc--26-novembre-2026).** Les étapes de conception 01–08 sont terminées ; aucun moteur ni benchmark local n’a été validé. Ce fichier remplace la roadmap provisoire et fait autorité sur les versions. Chaque case est à cocher uniquement avec preuve réelle ; un blocage doit être signalé, pas transformé en succès.
 
 ## P0 — Validation technique (première mission)
 
 - [x] Inventorier le matériel, l’OS, les outils installés et les modèles disponibles ; ne pas installer tous les candidats.
 - [ ] Épingler les versions/commits des candidats effectivement testés. Examiner leurs interfaces publiques et leurs dépendances ; respecter les portes de décision d’[AUDIT.md](AUDIT.md).
-- [ ] Tester Archon sur un workflow textuel sans IA (Git synthétique), sans modifier son code ; vérifier lancement, événements, statut, résultat, erreur et arrêt.
+- [x] Comparer Archon et une orchestration minimale : Pi RPC retenu par l’utilisateur ; résultats d’Archon conservés dans AUDIT.md.
 - [ ] Tester Pi avec MLX-LM et un petit modèle disponible : génération, lecture d’un fichier, appel d’outil, résultat vérifié, traces et arrêt. Mesurer durée et mémoire si disponibles. Ne pas télécharger de modèle volumineux sans accord.
-- [ ] Tester la chaîne Archon → Pi → MLX avec une tâche de documentation synthétique. Vérifier paramètres de modèle, limites, retour d’erreur, reprise ou réconciliation après interruption.
+- [x] Tester le prototype Pi RPC sur une tâche documentaire synthétique, avec évaluation indépendante et événements ; réconcilier une interruption ou un crash sans relance automatique.
 - [ ] Vérifier l’application effective des permissions et du mode hors ligne : refus des accès non autorisés, du réseau externe et des écritures hors cible. Une isolation Git seule ne suffit pas. Si non démontré, rester en lecture seule/sandbox et signaler le blocage.
-- [ ] Examiner Agent Monitor à un commit précis : composants de graphe, parseurs, contrats, dépendances Electron et tests. Identifier les éléments réutilisables et leur provenance. Évaluer d’abord l’UI native d’Archon pour éviter le doublon.
+- [x] Examiner Agent Monitor à un commit précis : composants de graphe, parseurs, contrats, dépendances Electron et tests. Conserver l’interface et ses comportements comme références ; pas de copie de code sans clarification des droits.
 - [ ] Tester les sorties JSON de ccusage et macmon, unités, champs absents et correspondance avec les événements natifs. Éviter toute collecte de traces privées non nécessaires.
 - [ ] Vérifier les interfaces officielles Codex/Claude Code ; test distant uniquement sur données synthétiques et avec autorisation. Absence de quota ou de session : différer, sans bloquer la tranche locale.
 - [ ] Conclure : moteur unique, harness local par défaut, stack confirmée ou révisée, versions, limites et résultats. Actualiser les documents de référence ; supprimer les prototypes inutiles, garder les tests réutilisables et preuves expurgées.
 
-**Gate P0 :** une exécution déterministe et une tâche LLM locale réussissent réellement, avec événements exploitables, contrôle d’arrêt, permissions applicables et choix justifié d’un moteur. Reprise ou réconciliation démontrée au niveau nécessaire à V0.1. Si Archon échoue à une exigence essentielle, choisir un orchestrateur minimal à partir des harnesses existants ; ne pas maintenir deux moteurs. Si le matériel ou les outils bloquent, identifier précisément le test manquant. Les CLI distantes ne sont pas une condition de passage. Ne pas entamer la V0.1 sans bilan et validation du passage par l’utilisateur.
+**Gate P0 :** une exécution déterministe et une tâche LLM locale réussissent réellement, avec événements exploitables, contrôle d’arrêt, permissions applicables et choix justifié d’un moteur. Reprise ou réconciliation démontrée au niveau nécessaire à V0.1. Utiliser une orchestration minimale autour de Pi RPC ; ne pas maintenir deux moteurs. Si le matériel ou les outils bloquent, identifier précisément le test manquant. Les CLI distantes ne sont pas une condition de passage. Ne pas entamer la V0.1 sans bilan et validation du passage par l’utilisateur.
 
 **Aide au démarrage :** `scripts/preflight.sh` inventorie les exécutables sans installation ni réseau. `scripts/create-smoke-fixture.sh` crée un dépôt synthétique avec un commit en avance sur un remote local, une documentation volontairement obsolète et une commande vérifiable. Voir [README.md](../README.md). Ces scripts ne constituent pas le moteur d’exécution.
 
@@ -24,7 +24,7 @@
 - [ ] Initialiser un package TypeScript, React/Vite, Hono, SQLite et les outils de test nécessaires après P0 ; versions et lockfile suivis.
 - [ ] Brancher le moteur retenu par ses interfaces publiques. Exposer les commandes minimales de lancement, arrêt et consultation ; aucun shell arbitraire par API.
 - [ ] Implémenter le registre de workflows textuels, la projection SQLite et la normalisation idempotente des événements. Capturer les métriques natives disponibles dès la première exécution.
-- [ ] Créer Live (graphe, timeline, inspection, erreurs et arrêt), Library en lecture seule et historique minimal. Réutiliser Agent Monitor si confirmé ; aucune création graphique.
+- [ ] Créer Live (graphe, timeline, inspection, erreurs et arrêt), Library en lecture seule et historique minimal. S’inspirer d’Agent Monitor sans copier son code tant que les droits ne sont pas clarifiés ; aucune création graphique.
 - [ ] Vérifier la sécurité locale, les migrations, la reconnexion SSE, l’annulation et la persistance après redémarrage. Vérifier réellement l’UI avec Playwright.
 
 **Gate :** un workflow local réel est lancé, observable et arrêtable, puis consultable après redémarrage. Un nouveau workflow est découvert sans modification de l’UI. L’application fonctionne hors ligne ; absence d’événement ou de métrique visible comme inconnue. Pas de pages fictives pour les fonctionnalités futures.

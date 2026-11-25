@@ -25,7 +25,7 @@ Les scripts Git et contrôles déterministes constituent le chemin par défaut, 
 
 ## 3. Interface : référence Agent Monitor
 
-Inspiration principale : [Agent Monitor](https://github.com/donvito/agent-monitor). Reprendre les composants React, parseurs ou graphes uniquement après validation de leur découplage et de leur provenance. Privilégier le bureau : menu latéral, zone de travail centrale, panneau d’inspection à droite. Design sombre compact ; icônes et polices locales. Pas de design system maison disproportionné.
+Inspiration principale : [Agent Monitor](https://github.com/donvito/agent-monitor). Conserver son interface et ses comportements comme références ; ne pas copier son code tant que ses droits de réutilisation ne sont pas clarifiés. Privilégier le bureau : menu latéral, zone de travail centrale, panneau d’inspection à droite. Design sombre compact ; icônes et polices locales. Pas de design system maison disproportionné.
 
 | Écran | Contenu | Jalon indicatif |
 | --- | --- | --- |

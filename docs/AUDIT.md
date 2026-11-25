@@ -93,3 +93,29 @@ Macmon 0.12.1 `pipe -s 1` a fourni un JSON réel : timestamp UTC, puissances en 
 ### À résoudre avant le gate
 
 Valider une tâche documentaire locale avec évaluation indépendante, tester la politique complète d’isolation et l’arrêt de tous les descendants, et démontrer la reprise ou réconciliation de l’orchestration retenue. Examiner l’interface officielle Claude Code et les éventuelles intégrations distantes séparément ; elles ne bloquent pas la tranche locale. Tester la console Archon en navigateur seulement si sa réutilisation est retenue. La sélection définitive et le passage V0.1 restent soumis au bilan et à la validation de l’utilisateur.
+
+## 7. Prototype Pi RPC — 26 novembre 2026
+
+**Décision :** l’utilisateur a retenu une orchestration légère autour de Pi RPC ; Archon n’est pas une dépendance initiale. Agent Monitor reste une référence d’interface et de comportement sans copie de code en l’absence de clarification des droits. **Gate P0 toujours non atteint** : les essais ont révélé une limite concrète d’isolation et le prototype ne constitue pas encore un moteur sûr pour des projets personnels. Aucun travail V0.1 n’a été commencé.
+
+### Prototype et tâche documentaire
+
+Prototype expérimental sous `.local/rpc-p0/` : un superviseur Python lance Pi 1.6.1 par son interface RPC JSONL, avec configuration et environnement isolés, outils `read,edit` seulement, découverte de contexte/extensions/MCP désactivée, échéance et groupe de processus. Il journalise les événements, suit un état local simple et laisse le verdict métier à un évaluateur externe. Ce code de test reste ignoré par Git ; il n’est ni une API ni un composant de production. Un verrou `flock` exclusif non bloquant protège ce prototype contre un deuxième superviseur utilisant le même verrou ; une tentative de réconciliation concurrente a été refusée (code 2). Il ne couvre pas plusieurs machines ni les processus qui ignorent ce verrou.
+
+Le modèle local existant Qwen 3.5 4B sous Ollama 0.40.15 a corrigé le README synthétique : `sh hello.sh` est devenu `sh greet.sh`. L’évaluateur indépendant a comparé le README octet pour octet à la valeur attendue, vérifié l’absence de modification de `greet.sh`, puis exécuté ce script, qui a produit `hello agent lab`. Les événements observés comprennent notamment acceptation RPC, début et fin de tour, début et fin des outils `read`/`edit`, messages et `agent_settled` non annulé. Durées observées 42,16 s puis 45,58 s avec le refus supplémentaire de `/private/var/tmp`, sans mesure de mémoire. Le 27B déjà présent n’a pas été chargé : le 4B a suffi à cet essai. L’évaluateur versionné `scripts/evaluate-p0-documentation.py` a retourné les quatre contrôles vrais ; un README volontairement incorrect a été refusé (code 1). L’évaluateur et la fixture ne constituent pas un benchmark général. Les événements émis par Pi ne constituent pas encore une API UI, ni une preuve de reconnexion SSE.
+
+### Isolation et arrêt
+
+Politique macOS expérimentale : refus des écritures hors de la fixture et de deux répertoires techniques, refus de modification du fichier de modèle Pi, interdiction du réseau sauf le port local de l’inférence, refus de lecture sous `/Users`, `/Volumes`, `/private/tmp` et `/private/var/folders`, avec exceptions nécessaires au test. Les lectures/écritures sur une cible synthétique extérieure, l’accès par lien symbolique, une connexion externe et une connexion à un autre port local ont été refusés. L’allowlist des outils ne remplace pas cette politique système.
+
+Un enfant synthétique resté dans le groupe de processus a été arrêté, y compris lorsqu’il ignorait SIGTERM. Un enfant ayant appelé `setsid` s’est échappé du groupe et a survécu ; il a été arrêté explicitement après l’essai. Pour la tranche `read,edit`, une règle `deny process-fork` a ensuite refusé `fork` et le lancement d’un sous-processus ; la tâche Pi réelle a réussi avec cette règle. Cela interdit aussi les outils qui nécessiteraient des processus enfants : pas d’outil shell dans cette tranche. Cette restriction ne prouve pas l’arrêt de tous les descendants dans une configuration future qui autoriserait ces outils.
+
+**Limite constatée :** une première politique a permis de lire un fichier synthétique situé dans `/private/var/tmp`, hors cible. Une règle spécifique a ensuite refusé cette lecture, mais la politique repose sur une liste de zones interdites, pas sur une liste exhaustive de lectures autorisées. Une tentative de refus par défaut plus strict a empêché le démarrage de Node (code 134) ; elle n’a pas été présentée comme une solution. Les autres emplacements et mécanismes ne sont pas exhaustivement couverts. Garder les essais sur fixture synthétique et ne pas promettre l’isolation des projets réels tant qu’une politique complète n’est pas démontrée.
+
+### Annulation et crash
+
+Sous la politique avec interdiction de `fork`, SIGTERM au superviseur a donné l’état `cancelled` et le processus Pi n’était plus présent dans les six secondes. Après SIGKILL du superviseur, Pi a également disparu dans cet essai ; l’état resté `running` a été réconcilié en `interrupted`, sans relancer l’opération ni affirmer son résultat. Les éventuels effets partiels doivent être inspectés. Ce test ne démontre pas la sûreté en concurrence, l’identité pérenne d’un PID ni le traitement d’un descendant détaché si des processus enfants sont autorisés. La reprise en milieu de génération n’est pas requise.
+
+### À résoudre avant le gate
+
+Démontrer une politique de lecture par défaut restrictive compatible avec Pi et le modèle local, y compris les chemins hors domicile, puis retester le flux complet et l’annulation avec cette politique. Avant usage réel, valider le verrou et la réconciliation dans les conditions d’exploitation retenues ; garder l’état inconnu et les effets partiels explicites. Les CLI distantes, le routage, le multi-agent et la recherche ne sont pas des prérequis.
