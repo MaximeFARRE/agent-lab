@@ -1,6 +1,6 @@
 # Plan de développement
 
-**Statut : P0 engagée, gate non atteint ; voir les résultats dans [AUDIT.md](AUDIT.md#5-résultats-p0--26-novembre-2026).** Les étapes de conception 01–08 sont terminées ; aucun moteur ni benchmark local n’a été validé. Ce fichier remplace la roadmap provisoire et fait autorité sur les versions. Chaque case est à cocher uniquement avec preuve réelle ; un blocage doit être signalé, pas transformé en succès.
+**Statut : P0 engagée, gate non atteint ; voir les résultats dans [AUDIT.md](AUDIT.md#6-reprise-p0--26-novembre-2026).** Les étapes de conception 01–08 sont terminées ; aucun moteur ni benchmark local n’a été validé. Ce fichier remplace la roadmap provisoire et fait autorité sur les versions. Chaque case est à cocher uniquement avec preuve réelle ; un blocage doit être signalé, pas transformé en succès.
 
 ## P0 — Validation technique (première mission)
 
