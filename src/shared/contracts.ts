@@ -1,0 +1,72 @@
+export type StepId = 'prepare' | 'document' | 'verify';
+export type RunStatus = 'running' | 'cancelling' | 'succeeded' | 'failed' | 'cancelled' | 'interrupted';
+export type StepStatus = 'pending' | 'running' | 'succeeded' | 'failed' | 'cancelled' | 'interrupted';
+
+export interface StepDefinition {
+  id: StepId;
+  label: string;
+  description: string;
+}
+
+export interface Workflow {
+  id: string;
+  title: string;
+  description: string;
+  fixture: 'greeting';
+  agent: string;
+  timeoutSeconds: number;
+  steps: StepDefinition[];
+}
+
+export interface Library {
+  workflows: Workflow[];
+  agents: { id: string; instructions: string }[];
+  errors: string[];
+}
+
+export interface Usage {
+  input: number | null;
+  output: number | null;
+  cacheRead: number | null;
+  cacheWrite: number | null;
+  totalTokens: number | null;
+}
+
+export interface RunSummary {
+  id: string;
+  workflowId: string;
+  title: string;
+  status: RunStatus;
+  startedAt: string;
+  finishedAt: string | null;
+  error: string | null;
+}
+
+export interface Run extends RunSummary {
+  workflow: Workflow;
+  agentInstructions: string;
+  revision: string | null;
+  fingerprint: string;
+  model: string;
+  harness: string;
+  usage: Usage | null;
+  steps: (StepDefinition & { status: StepStatus; startedAt: string | null; finishedAt: string | null })[];
+}
+
+export interface RunEvent {
+  sequence: number;
+  schemaVersion: 1;
+  eventId: string;
+  runId: string;
+  stepId: StepId | null;
+  attemptId: string | null;
+  timestamp: string;
+  source: 'lab' | 'pi';
+  sourceSequence: number | null;
+  type: string;
+  payload: Record<string, unknown>;
+}
+
+export function isActive(status: RunStatus) {
+  return status === 'running' || status === 'cancelling';
+}

@@ -1,0 +1,55 @@
+import { lstatSync, readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { z } from 'zod';
+import type { Library, StepDefinition } from '../../shared/contracts.ts';
+
+export const identifier = z.string().regex(/^[a-z][a-z0-9-]{0,47}$/);
+
+const definition = z.strictObject({
+  title: z.string().trim().min(1).max(100),
+  description: z.string().trim().min(1).max(500),
+  fixture: z.literal('greeting'),
+  agent: identifier,
+  timeoutSeconds: z.number().int().min(5).max(180),
+});
+
+const steps: StepDefinition[] = [
+  { id: 'prepare', label: 'Préparer la fixture', description: 'Créer une copie synthétique neuve.' },
+  { id: 'document', label: 'Corriger le README', description: 'Exécuter l’agent documentaire avec Pi RPC.' },
+  { id: 'verify', label: 'Vérifier le résultat', description: 'Comparer les fichiers à la fixture attendue et contrôler la sortie du script.' },
+];
+
+function readDefinition(path: string): string {
+  const file = lstatSync(path);
+  if (!file.isFile() || file.nlink !== 1 || file.size > 8192) {
+    throw new Error('Un fichier texte ordinaire de 8 Kio maximum est requis.');
+  }
+  return readFileSync(path, 'utf8').trim();
+}
+
+export function readLibrary(root: string): Library {
+  const library: Library = { agents: [], workflows: [], errors: [] };
+  for (const [folder, extension] of [['agents', '.md'], ['workflows', '.json']]) {
+    const dir = join(root, folder);
+    if (!lstatSync(dir).isDirectory()) throw new Error(`${folder} doit être un répertoire local.`);
+    for (const name of readdirSync(dir).filter((name) => name.endsWith(extension)).sort()) {
+      try {
+        const id = identifier.parse(name.slice(0, -extension.length));
+        const text = readDefinition(join(dir, name));
+        if (folder === 'agents') {
+          library.agents.push({ id, instructions: z.string().min(1).parse(text) });
+        } else {
+          const data = definition.parse(JSON.parse(text));
+          if (!library.agents.some((agent) => agent.id === data.agent)) throw new Error('Agent introuvable.');
+          library.workflows.push({ id, ...data, steps });
+        }
+      } catch (error) {
+        const reason = error instanceof z.ZodError
+          ? error.issues.map((issue) => issue.path.join('.') || 'définition').join(', ')
+          : error instanceof SyntaxError ? 'JSON invalide' : error instanceof Error ? error.message : 'Lecture impossible';
+        library.errors.push(`${folder}/${name} · ${reason}`);
+      }
+    }
+  }
+  return library;
+}

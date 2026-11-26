@@ -1,0 +1,7 @@
+{
+  "title": "Corriger la documentation",
+  "description": "Pi compare le README au script de salutation, corrige la commande et fait vérifier le résultat.",
+  "fixture": "greeting",
+  "agent": "documentation",
+  "timeoutSeconds": 180
+}
