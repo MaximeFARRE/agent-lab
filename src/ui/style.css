@@ -96,7 +96,7 @@ svg { flex-shrink: 0; }
 .react-flow { --xy-controls-button-background-color-default: #222d37; --xy-controls-button-background-color-hover-default: #34434f; --xy-controls-button-color-default: #c9d5de; }
 .react-flow__controls { border: 1px solid #34414c; border-radius: 6px; overflow: hidden; }
 .react-flow__controls-button { height: 26px; width: 26px; border-color: #34414c; }
-.step-card { width: 200px; background: #1c252d; border: 1px solid #465560; border-radius: 9px; color: #eef3f5; }
+.step-card { width: 100%; height: 100%; background: #1c252d; border: 1px solid #465560; border-radius: 9px; color: #eef3f5; }
 .step-card.succeeded { border-color: #426c5d; }
 .step-card.running { border-color: var(--accent); box-shadow: 0 0 22px #6bd6ad28; }
 .step-card.failed { border-color: #a56769; }

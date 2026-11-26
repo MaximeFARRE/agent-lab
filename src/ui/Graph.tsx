@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { Background, BackgroundVariant, Controls, Handle, MarkerType, Position, ReactFlow } from '@xyflow/react';
-import type { Edge, Node, NodeProps } from '@xyflow/react';
+import type { Edge, Node, NodeHandle, NodeProps } from '@xyflow/react';
 import { Bot, CircleCheck, Folder, ShieldCheck } from 'lucide-react';
 import type { Run, StepId } from '../shared/contracts.ts';
 import { labels } from './format.ts';
@@ -19,7 +19,10 @@ function StepCard({ data, selected }: NodeProps<StepNode>) {
   const Icon = icons[step.id];
   return <div className={`step-card ${step.status}${selected ? ' selected' : ''}`}>
     {step.id !== 'prepare' && <Handle type="target" position={vertical ? Position.Top : Position.Left} />}
-    <button className="step-content nopan" onClick={inspect} aria-pressed={selected} aria-label={`${step.label} · ${labels[step.status]}`}>
+    <button className="step-content nopan" onClick={(event) => {
+      event.stopPropagation();
+      inspect();
+    }} aria-pressed={selected} aria-label={`${step.label} · ${labels[step.status]}`}>
       <span className="step-top">
         <span className="step-icon"><Icon size={16} /></span>
         <span className={`step-state ${step.status}`}>
@@ -34,14 +37,30 @@ function StepCard({ data, selected }: NodeProps<StepNode>) {
 }
 
 const nodeTypes = { step: StepCard };
+const width = 200;
+const height = 100;
+
+function handleLayout(vertical: boolean, type: NodeHandle['type']): NodeHandle {
+  const incoming = type === 'target';
+  return vertical
+    ? { type, position: incoming ? Position.Top : Position.Bottom, x: (width - 1) / 2, y: incoming ? 0 : height - 1 }
+    : { type, position: incoming ? Position.Left : Position.Right, x: incoming ? 0 : width - 1, y: (height - 1) / 2 };
+}
 
 export function Graph({ run, selected, onSelect }: { run: Run; selected: StepId | null; onSelect: (id: StepId | null) => void }) {
   const vertical = useSyncExternalStore(subscribe, isNarrow);
-  const nodes: StepNode[] = run.steps.map((step, index) => ({
-    id: step.id, data: { step, vertical, inspect: () => onSelect(step.id) }, type: 'step',
-    position: vertical ? { x: 0, y: index * 126 } : { x: index * 244, y: 0 }, selected: step.id === selected,
-    ariaLabel: `${step.label} · ${labels[step.status]}`,
-  }));
+  const nodes: StepNode[] = run.steps.map((step, index) => {
+    // Keep node bounds and connectors stable when a fresh SQLite projection replaces the data.
+    const handles: NodeHandle[] = [];
+    if (index > 0) handles.push(handleLayout(vertical, 'target'));
+    if (index < run.steps.length - 1) handles.push(handleLayout(vertical, 'source'));
+    return {
+      id: step.id, data: { step, vertical, inspect: () => onSelect(step.id) }, type: 'step',
+      width, height, handles,
+      position: vertical ? { x: 0, y: index * 126 } : { x: index * 244, y: 0 }, selected: step.id === selected,
+      ariaLabel: `${step.label} · ${labels[step.status]}`,
+    };
+  });
   const edges: Edge[] = run.steps.slice(1).map((step, i) => ({
     id: step.id, source: run.steps[i].id, target: step.id, animated: step.status === 'running',
     markerEnd: { type: MarkerType.ArrowClosed, color: step.status === 'pending' ? '#53616d' : '#64c9a9' },
@@ -49,7 +68,8 @@ export function Graph({ run, selected, onSelect }: { run: Run; selected: StepId 
   }));
   return <ReactFlow<StepNode> key={vertical ? 'vertical' : 'horizontal'} nodes={nodes} edges={edges} nodeTypes={nodeTypes} fitView fitViewOptions={{ padding: 0.18, maxZoom: 1 }}
     className="dark" minZoom={0.28} maxZoom={1.8} nodesDraggable={false} nodesConnectable={false}
-    nodesFocusable={false} elementsSelectable={false} deleteKeyCode={null} zoomOnScroll={false} onPaneClick={() => onSelect(null)}
+    nodesFocusable={false} elementsSelectable={false} deleteKeyCode={null} zoomOnScroll={false}
+    onNodeClick={(_, node) => node.data.inspect()} onPaneClick={() => onSelect(null)}
     ariaLabelConfig={{ 'controls.ariaLabel': 'Commandes du graphe' }}>
     <Background variant={BackgroundVariant.Dots} gap={20} size={1.25} color="#2b3944" />
     <Controls position="bottom-right" showInteractive={false} />
