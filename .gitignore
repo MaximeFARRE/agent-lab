@@ -19,6 +19,8 @@
 /dist/
 /coverage/
 /playwright-report/
+/.playwright-cli/
+/output/playwright/
 /test-results/
 /.vite/
 *.tsbuildinfo

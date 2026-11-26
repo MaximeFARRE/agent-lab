@@ -1,0 +1,31 @@
+import type { RunEvent, RunStatus, StepStatus } from '../shared/contracts.ts';
+
+export const labels: Record<RunStatus | StepStatus, string> = {
+  running: 'En cours', cancelling: 'Arrêt en cours', succeeded: 'Réussi', failed: 'Échec',
+  cancelled: 'Annulé', interrupted: 'Interrompu', pending: 'En attente',
+};
+
+const eventLabels: Record<string, string> = {
+  'run.started': 'Exécution lancée', 'run.cancelling': 'Arrêt demandé', 'run.succeeded': 'Exécution réussie',
+  'run.failed': 'Exécution échouée', 'run.cancelled': 'Exécution annulée', 'run.interrupted': 'Exécution interrompue',
+  'step.started': 'Étape démarrée', 'step.succeeded': 'Étape terminée', 'step.failed': 'Étape échouée',
+  'step.cancelled': 'Étape annulée', 'step.interrupted': 'Étape interrompue',
+  'rpc.accepted': 'Commande RPC acceptée', 'rpc.rejected': 'Commande RPC refusée', 'agent.started': 'Agent démarré',
+  'agent.settled': 'Agent arrêté', 'model.started': 'Tour du modèle', 'model.completed': 'Réponse du modèle',
+  'tool.started': 'Appel outil', 'tool.completed': 'Retour outil', 'usage.reported': 'Tokens rapportés',
+  'validation.completed': 'Vérification indépendante',
+};
+
+export function eventLabel(event: RunEvent) {
+  const label = eventLabels[event.type] ?? event.type;
+  return typeof event.payload.tool === 'string' ? `${label} · ${event.payload.tool}` : label;
+}
+
+export const clock = (date: string) => new Date(date).toLocaleTimeString('fr-FR', { hour12: false });
+export const dateTime = (date: string) => new Date(date).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
+export const number = (value: number | null | undefined) => value == null ? '—' : value.toLocaleString('fr-FR');
+
+export function duration(start: string, end: string | null, now = Date.now()) {
+  const seconds = Math.max(0, Math.floor(((end ? new Date(end).getTime() : now) - new Date(start).getTime()) / 1000));
+  return seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
+}

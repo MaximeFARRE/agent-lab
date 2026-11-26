@@ -6,10 +6,11 @@ import { promisify } from 'node:util';
 import type { Store } from '../../db/store.ts';
 import { endpoint, harness, minimalEnv, model, modelsJson, runPi, settingsJson } from '../../integrations/pi.ts';
 import type { Workflow } from '../../shared/contracts.ts';
+import { readGreeting } from './fixture.ts';
 
 const exec = promisify(execFile);
 const inputs = [
-  'fixtures/greeting/README.md', 'fixtures/greeting/greet.sh', 'src/integrations/fixture-tools.mjs',
+  'src/integrations/fixture-tools.mjs',
   'scripts/p0/synthetic.sb', 'scripts/evaluate-p0-documentation.py', 'package-lock.json',
 ];
 const userStop = new Error('Arrêt demandé.');
@@ -80,9 +81,9 @@ export class Execution {
       signal.throwIfAborted();
       mkdirSync(directory, { mode: 0o700 });
       for (const dir of ['repo', 'agent', 'tmp']) mkdirSync(join(directory, dir), { mode: 0o700 });
-      for (const file of ['README.md', 'greet.sh']) copyFileSync(
-        join(this.root, 'fixtures/greeting', file), join(directory, 'repo', file),
-      );
+      for (const { name, bytes } of readGreeting(this.root)) {
+        writeFileSync(join(directory, 'repo', name), bytes, { flag: 'wx', mode: 0o600 });
+      }
       const agent = join(directory, 'agent');
       copyFileSync(join(this.root, 'src/integrations/fixture-tools.mjs'), join(agent, 'fixture-tools.mjs'));
       writeFileSync(join(agent, 'models.json'), modelsJson, { flag: 'wx', mode: 0o400 });

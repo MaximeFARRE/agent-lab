@@ -50,6 +50,7 @@ export interface Run extends RunSummary {
   model: string;
   harness: string;
   usage: Usage | null;
+  agentObserved: boolean;
   steps: (StepDefinition & { status: StepStatus; startedAt: string | null; finishedAt: string | null })[];
 }
 

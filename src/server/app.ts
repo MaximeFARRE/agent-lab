@@ -99,6 +99,11 @@ export function createApp(root: string, store: Store, execution: Execution, shut
           last = event.sequence;
         }
         if (events.length === limit) continue;
+        if (!store.active(id)) {
+          if (store.events(id, last, 1).length) continue;
+          await stream.writeSSE({ event: 'caught-up', data: '{"terminal":true}' });
+          break;
+        }
         if (Date.now() - pulse > 10000) {
           await stream.write(': heartbeat\n\n');
           pulse = Date.now();

@@ -140,7 +140,13 @@ export class Store {
       .all(id) as unknown as Pick<Run['steps'][number], 'id' | 'status' | 'startedAt' | 'finishedAt'>[];
     return { ...summary, workflow, steps: workflow.steps.map((step) => ({
       ...steps.find((item) => item.id === step.id)!, ...step,
-    })), usage: this.usage(id) };
+    })), usage: this.usage(id), agentObserved: this.db.prepare(
+      "SELECT 1 FROM events WHERE run_id = ? AND type = 'agent.started' LIMIT 1",
+    ).get(id) !== undefined };
+  }
+
+  active(id: string) {
+    return this.db.prepare("SELECT 1 FROM runs WHERE id = ? AND status IN ('running','cancelling')").get(id) !== undefined;
   }
 
   has(id: string) {
