@@ -183,7 +183,7 @@ tr:last-child td { border: 0; }
   .live-grid, .library { grid-template-columns: minmax(0, 1fr); }
   .page-heading { align-items: stretch; flex-direction: column; }
   .launch select { flex: 1; max-width: none; min-width: 0; }
-  .graph { height: 186px; }
+  .graph { height: 365px; }
   .run-bar { flex-wrap: wrap; }
   .run-actions { margin-left: auto; }
   .identity small, .identity .brand, .active-link svg { display: none; }

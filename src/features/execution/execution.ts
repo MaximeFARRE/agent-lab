@@ -6,7 +6,7 @@ import { promisify } from 'node:util';
 import type { Store } from '../../db/store.ts';
 import { endpoint, harness, minimalEnv, model, modelsJson, runPi, settingsJson } from '../../integrations/pi.ts';
 import type { Workflow } from '../../shared/contracts.ts';
-import { readGreeting } from './fixture.ts';
+import { readGreeting } from '../../integrations/greeting.ts';
 
 const exec = promisify(execFile);
 const inputs = [
@@ -29,21 +29,23 @@ export function localDirectory(path: string) {
 export class Execution {
   private active?: { id: string; controller: AbortController; done: Promise<void> };
   private closing = false;
-  private revision: string | null;
+  private root: string;
+  private store: Store;
 
   constructor(root: string, store: Store) {
     this.root = root;
     this.store = store;
+  }
+
+  private revision() {
     try {
-      this.revision = execFileSync('/usr/bin/git', ['rev-parse', 'HEAD'], {
-        cwd: root, env: { PATH: '/usr/bin:/bin' }, stdio: ['ignore', 'pipe', 'ignore'], encoding: 'utf8',
+      return execFileSync('/usr/bin/git', ['rev-parse', 'HEAD'], {
+        cwd: this.root, env: { PATH: '/usr/bin:/bin' }, stdio: ['ignore', 'pipe', 'ignore'], encoding: 'utf8',
       }).trim();
     } catch {
-      this.revision = null;
+      return null;
     }
   }
-  private root: string;
-  private store: Store;
 
   start(workflow: Workflow, instructions: string) {
     if (this.active || this.closing) return undefined;
@@ -51,7 +53,7 @@ export class Execution {
     const fingerprint = createHash('sha256').update(JSON.stringify({ workflow, instructions, modelsJson, settingsJson }));
     for (const path of inputs) fingerprint.update(path).update(readFileSync(join(this.root, path)));
     const id = randomUUID();
-    this.store.create({ id, workflow, agentInstructions: instructions, revision: this.revision,
+    this.store.create({ id, workflow, agentInstructions: instructions, revision: this.revision(),
       fingerprint: fingerprint.digest('hex'), harness, model });
     const controller = new AbortController();
     const done = Promise.resolve().then(() => this.run(id, workflow, instructions, controller))

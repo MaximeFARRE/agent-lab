@@ -38,6 +38,18 @@ export default function fixtureTools(pi) {
       });
     },
   } });
-  pi.registerTool({ ...read, name: 'read_fixture', executionMode: 'sequential' });
-  pi.registerTool({ ...edit, name: 'edit_fixture', executionMode: 'sequential' });
+  pi.registerTool({
+    ...read, name: 'read_fixture', executionMode: 'sequential',
+    execute(id, input, ...args) {
+      if (!['README.md', 'greet.sh'].includes(input.path)) throw new Error('Use README.md or greet.sh in the fixture.');
+      return read.execute(id, input, ...args);
+    },
+  });
+  pi.registerTool({
+    ...edit, name: 'edit_fixture', executionMode: 'sequential',
+    execute(id, input, ...args) {
+      if (input.path !== 'README.md') throw new Error('Only README.md can be edited in the fixture.');
+      return edit.execute(id, input, ...args);
+    },
+  });
 }

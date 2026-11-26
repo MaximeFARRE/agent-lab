@@ -19,7 +19,7 @@ export class Store {
   constructor(path: string) {
     this.db = new DatabaseSync(path, { timeout: 2000 });
     try {
-      this.db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+      this.db.exec('PRAGMA foreign_keys = ON;');
       this.transaction(() => {
         const { user_version } = this.db.prepare('PRAGMA user_version').get() as { user_version: number };
         if (user_version === 0) {
@@ -29,6 +29,7 @@ export class Store {
           throw new Error(`Version SQLite inconnue · ${user_version}`);
         }
       });
+      this.db.exec('PRAGMA journal_mode = WAL;');
     } catch (error) {
       this.close();
       throw error;

@@ -2,6 +2,7 @@ import { lstatSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import type { Library, StepDefinition } from '../../shared/contracts.ts';
+import { readGreeting } from '../../integrations/greeting.ts';
 
 export const identifier = z.string().regex(/^[a-z][a-z0-9-]{0,47}$/);
 
@@ -28,7 +29,27 @@ function readDefinition(path: string): string {
 }
 
 export function readLibrary(root: string): Library {
-  const library: Library = { agents: [], workflows: [], errors: [] };
+  const library: Library = { agents: [], workflows: [], skills: [], fixture: null, errors: [] };
+  try {
+    library.fixture = { id: 'greeting', files: readGreeting(root).map(({ name }) => name) };
+  } catch {
+    library.errors.push('fixtures/greeting · Fixture synthétique absente ou modifiée.');
+  }
+  const skillsDir = join(root, 'skills');
+  const skills = lstatSync(skillsDir, { throwIfNoEntry: false });
+  if (skills && !skills.isDirectory()) {
+    library.errors.push('skills · Un répertoire local est requis.');
+  } else if (skills) {
+    for (const entry of readdirSync(skillsDir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      if (!entry.isDirectory() || !identifier.safeParse(entry.name).success) continue;
+      try {
+        const instructions = readDefinition(join(skillsDir, entry.name, 'SKILL.md'));
+        library.skills.push({ id: entry.name, instructions: z.string().min(1).parse(instructions) });
+      } catch {
+        library.errors.push(`skills/${entry.name} · SKILL.md local manquant ou invalide.`);
+      }
+    }
+  }
   for (const [folder, extension] of [['agents', '.md'], ['workflows', '.json']]) {
     const dir = join(root, folder);
     if (!lstatSync(dir).isDirectory()) throw new Error(`${folder} doit être un répertoire local.`);

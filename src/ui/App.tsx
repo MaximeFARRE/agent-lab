@@ -49,22 +49,34 @@ export function App() {
 
   useEffect(() => {
     let closed = false;
-    const page = historyPage(offset);
-    Promise.all([page, offset ? historyPage() : page]).then(([currentPage, latest]) => {
-      if (closed) return;
-      setHistory(currentPage.items);
-      setMoreHistory(currentPage.more);
-      setNewest(latest.items[0]);
-      setActive(latest.items.find((run) => isActive(run.status)));
-      setReady(true);
-    }).catch((error) => {
-      if (!closed) {
-        setError(error.message);
+    let timer: number | undefined;
+    async function loadHistory() {
+      try {
+        const page = historyPage(offset);
+        const [currentPage, latest] = await Promise.all([page, offset ? historyPage() : page]);
+        if (closed) return;
+        setHistory(currentPage.items);
+        setMoreHistory(currentPage.more);
+        setNewest(latest.items[0]);
+        const current = latest.items.find((run) => isActive(run.status));
+        setActive(current);
         setReady(true);
+        if (current && (view !== 'live' || (id && current.id !== id))) {
+          timer = window.setTimeout(() => void loadHistory(), 1500);
+        }
+      } catch (error) {
+        if (!closed) {
+          setError((error as Error).message);
+          setReady(true);
+        }
       }
-    });
-    return () => { closed = true; };
-  }, [offset, refresh]);
+    }
+    void loadHistory();
+    return () => {
+      closed = true;
+      window.clearTimeout(timer);
+    };
+  }, [id, view, offset, refresh]);
 
   function navigate(next: View, run: string | null = null) {
     const query = new URLSearchParams();
@@ -91,6 +103,7 @@ export function App() {
   }
 
   const workflow = library?.workflows.find((item) => item.id === workflowId) ?? library?.workflows[0];
+  const canLaunch = Boolean(library?.fixture) && !launching && !active;
   const liveId = id ?? active?.id ?? newest?.id ?? null;
 
   return <div className="shell">
@@ -132,7 +145,7 @@ export function App() {
               {!library?.workflows.length && <option value="">Aucun workflow disponible</option>}
             </select>
             <button className="primary" onClick={() => workflow && void start(workflow.id)}
-              disabled={launching || Boolean(active) || !workflow}><Play size={16} /> Lancer</button>
+              disabled={!canLaunch || !workflow}><Play size={16} /> Lancer</button>
           </div>
         </div>
         {liveId ? <Live key={liveId} id={liveId} onTerminal={onTerminal} /> : <div className="panel empty">
@@ -145,7 +158,7 @@ export function App() {
         {library?.errors.map((entry) => <p className="banner" role="alert" key={entry}>{entry}</p>)}
         <div className="library">
           <section className="panel"><div className="panel-heading"><WorkflowIcon size={18} /><h2>Workflows</h2></div>
-            {library?.workflows.map((item) => <WorkflowCard key={item.id} workflow={item} busy={launching || Boolean(active)} start={start} />)}
+            {library?.workflows.map((item) => <WorkflowCard key={item.id} workflow={item} busy={!canLaunch} start={start} />)}
             {library && !library.workflows.length && <p className="panel-padding">Aucune définition valide.</p>}
           </section>
           <div className="library-side">
@@ -154,8 +167,17 @@ export function App() {
                 <summary>{agent.id}</summary><pre>{agent.instructions}</pre>
               </details>)}
             </section>
-            <section className="panel"><div className="panel-heading"><ShieldCheck size={18} /><h2>Fixture autorisée</h2></div>
-              <div className="panel-padding"><code>fixtures/greeting/</code><p>README et script de salutation. Chaque lancement crée une copie dédiée.</p></div>
+            <section className="panel"><div className="panel-heading"><BookOpen size={18} /><h2>Skills</h2></div>
+              {library?.skills.map((skill) => <details className="definition" key={skill.id}>
+                <summary>{skill.id}</summary><pre>{skill.instructions}</pre>
+              </details>)}
+              {library && !library.skills.length && <p className="panel-padding">Aucun skill enregistré.</p>}
+            </section>
+            <section className="panel"><div className="panel-heading"><ShieldCheck size={18} /><h2>Projet synthétique</h2></div>
+              {library?.fixture && <div className="panel-padding"><code>fixtures/{library.fixture.id}/</code>
+                <p>{library.fixture.files.join(' · ')}</p><p>Chaque lancement crée une copie dédiée.</p>
+              </div>}
+              {library && !library.fixture && <p className="panel-padding">Fixture indisponible.</p>}
             </section>
           </div>
         </div>

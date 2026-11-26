@@ -21,6 +21,8 @@ export interface Workflow {
 export interface Library {
   workflows: Workflow[];
   agents: { id: string; instructions: string }[];
+  skills: { id: string; instructions: string }[];
+  fixture: { id: 'greeting'; files: string[] } | null;
   errors: string[];
 }
 
