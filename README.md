@@ -1,42 +1,68 @@
 # Agent Lab
 
-> Laboratoire personnel d’agents autonomes, local-first et code-first.
+Laboratoire personnel d’agents autonomes, local et piloté par fichiers. La V0.1 permet de lancer une tâche documentaire sur une fixture synthétique avec Pi RPC et Ollama, de suivre son exécution, de l’arrêter et de retrouver ses traces après redémarrage.
 
-**Statut : P0 validée pour les essais synthétiques ; utilisation sur projets réels bloquée.** Aucun code applicatif livré. Résultats dans [docs/AUDIT.md](docs/AUDIT.md#8-isolation-et-gates--26-novembre-2026).
+Les projets réels et la planification nocturne restent verrouillés. Voir les [résultats d’isolation P0](docs/AUDIT.md#8-isolation-et-gates--26-novembre-2026) et les [vérifications V0.1](docs/ROADMAP.md#v01--fondations-et-première-tranche-verticale).
 
-Agent Lab doit permettre de créer des agents utiles à partir de fichiers textuels, de les exécuter avec des harnesses existants, de suivre leurs actions en direct et d’évaluer leur rapport qualité/ressources. Les premiers usages sont la maintenance Git et la mise à jour contrôlée de la documentation de dépôts locaux. Le projet sert également de support de recherche reproductible et de démonstration professionnelle.
+## Démarrage
 
-L’application, les données, les journaux et le calcul des statistiques restent locaux. Le mode strictement hors ligne est le défaut ; les CLI Codex et Claude Code constituent des moteurs facultatifs, nécessitant une autorisation explicite pour transmettre des données à leurs services. Aucun hébergement cloud ni télémétrie applicative externe.
+Prérequis pour le scénario testé sur macOS :
+
+- Node.js 24.15+ ou 26, installé à un emplacement lisible par `sandbox-exec`, par exemple via Homebrew. Vérification locale sur Node 26.0.0.
+- Python 3 à `/usr/bin/python3` et `/usr/bin/sandbox-exec`.
+- Ollama dans le `PATH` et le modèle local `qwen3.5:4b` déjà présent dans le magasin Ollama du compte (`~/.ollama/models`).
+
+Depuis la racine du dépôt, installer les dépendances et compiler l’interface :
+
+```sh
+npm ci --ignore-scripts
+npm run build
+```
+
+Dans un premier terminal, démarrer une instance Ollama dédiée :
+
+```sh
+npm run model
+```
+
+Dans un deuxième terminal, lancer Agent Lab :
+
+```sh
+npm start
+```
+
+Ouvrir [Agent Lab](http://127.0.0.1:4173), choisir **Corriger la documentation** et cliquer sur **Lancer**. Dans **Live**, sélectionner une étape ou une trace pour l’inspecter. **Arrêter** interrompt l’exécution active. **History** permet de consulter les exécutions conservées. Arrêter les deux processus avec Ctrl+C dans leurs terminaux respectifs.
+
+L’installation initiale des dépendances peut nécessiter Internet. À l’exécution, l’interface est servie localement, Pi dialogue uniquement avec Ollama sur `127.0.0.1:19478`, et la commande de démarrage ne télécharge aucun modèle. Le port `4173` est réservé à Agent Lab. En développement, lancer aussi `npm run dev` et ouvrir [Vite](http://127.0.0.1:5173).
+
+## Définitions et données
+
+Copier [greeting-doc.json](workflows/greeting-doc.json) sous un nouvel identifiant dans `workflows/` et adapter le titre, la description, l’agent ou le délai (5 à 180 secondes). Le nom du fichier fournit l’identifiant. Le scénario accepte uniquement `fixture: "greeting"`. Les agents sont des fichiers Markdown synthétiques dans `agents/`. Les éventuels `skills/<identifiant>/SKILL.md` sont consultables dans **Library**. Revenir sur cet écran ou recharger la page pour relire les fichiers.
+
+SQLite conserve l’historique et les événements dans `data/agent-lab.sqlite`. Les fichiers de travail, traces JSONL et diagnostics Pi restent dans `data/runs/<id>/`, hors Git. Pour sauvegarder ces données, arrêter Agent Lab puis copier le dossier `data/`.
+
+## Contrôles
+
+```sh
+npm run typecheck
+npm test
+npm run build
+python3 scripts/p0/check-sandbox.py
+```
+
+Les commandes ci-dessus contrôlent les types, les fonctions et API de la tranche, le bundle et la politique Seatbelt. La validation navigateur nécessite également le serveur, Ollama et le modèle local.
 
 ## Documentation
 
-| Fichier | Référence pour |
+| Référence | Contenu |
 | --- | --- |
-| [AGENTS.md](AGENTS.md) | Instructions permanentes de développement |
-| [VISION.md](docs/VISION.md) | Périmètre produit, usages, interface et critères fonctionnels |
-| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Stack, contrats, données, permissions et décisions techniques |
-| [AUDIT.md](docs/AUDIT.md) | Sélection des outils et conditions d’intégration |
-| [RESEARCH.md](docs/RESEARCH.md) | Fondements scientifiques, hypothèses, protocole expérimental |
-| [ROADMAP.md](docs/ROADMAP.md) | Plan complet P0 à V1.0, tâches et gates |
-
-## Démarrage avec Codex
-
-1. Ouvrir ce dossier comme projet dans Codex.
-2. Lire `AGENTS.md` et la feuille de route dans [docs/ROADMAP.md](docs/ROADMAP.md).
-3. La V0.1 peut commencer sur des fixtures synthétiques uniquement. Les projets réels et l’automatisation nocturne restent interdits jusqu’à validation de leur gate de sécurité.
-
-Les essais reproductibles et leurs prérequis sont décrits dans [scripts/p0/README.md](scripts/p0/README.md). La V0.1 reste strictement limitée aux données synthétiques tant que le gate des projets réels est fermé.
-
-Deux aides facultatives sont fournies, sans dépendance applicative :
-
-```sh
-sh scripts/preflight.sh
-mkdir -p .local
-sh scripts/create-smoke-fixture.sh .local/p0-fixture
-```
-
-La fixture crée un dépôt synthétique et un remote Git local, uniquement dans un nouveau dossier ; elle refuse d’écraser un dossier existant. `EXPECTED.md` est destiné à l’évaluateur, pas à l’agent. Aucun projet personnel n’est analysé et aucun service distant n’est contacté par ces scripts. La fixture n’est pas un benchmark scientifique.
+| [AGENTS.md](AGENTS.md) | Instructions de développement |
+| [Vision](docs/VISION.md) | Usages et interface |
+| [Architecture](docs/ARCHITECTURE.md) | Stack, contrats, données et sécurité |
+| [Audit](docs/AUDIT.md) | Intégrations et limites |
+| [Recherche](docs/RESEARCH.md) | Hypothèses et évaluation |
+| [Roadmap](docs/ROADMAP.md) | Jalons et résultats |
 
 ## Contribution et publication
 
-Préserver la provenance et les notices des composants réutilisés. Avant publication : vérifier les licences, exclure les données privées, traces et secrets, fournir des exemples synthétiques et séparer les résultats mesurés des illustrations. Aucun benchmark réel n’a encore été réalisé.
+Préserver la provenance et les licences des composants réutilisés. Exclure les données privées, traces et secrets avant publication. Les exécutions de la V0.1 portent sur des fixtures et ne constituent pas un benchmark scientifique.

@@ -19,17 +19,21 @@
 
 **Gate projets réels et automatisation : non atteint.** Aucune exécution sur les projets réels de l’utilisateur, ni automatisation nocturne, tant qu’une isolation des lectures et écritures, du réseau, des processus et de l’annulation adaptée aux cas réels n’a pas été démontrée et validée par l’utilisateur. Aucun accès à ces projets pour les essais V0.1. Les CLI distantes ne sont pas une condition des essais synthétiques.
 
-**Aide au démarrage :** `scripts/preflight.sh` inventorie les exécutables sans installation ni réseau. `scripts/create-smoke-fixture.sh` crée un dépôt synthétique avec un commit en avance sur un remote local, une documentation volontairement obsolète et une commande vérifiable. Voir [README.md](../README.md). Ces scripts ne constituent pas le moteur d’exécution.
+**Aide au démarrage :** `scripts/preflight.sh` inventorie les exécutables sans installation ni réseau. `scripts/create-smoke-fixture.sh` crée un dépôt synthétique avec un commit en avance sur un remote local, une documentation volontairement obsolète et une commande vérifiable. Voir le [dossier des éléments P0 conservés](../scripts/p0/README.md). Ces scripts servent aux essais préparatoires.
 
 ## V0.1 — Fondations et première tranche verticale
 
-- [ ] Initialiser un package TypeScript, React/Vite, Hono, SQLite et les outils de test nécessaires après P0 ; versions et lockfile suivis.
-- [ ] Brancher le moteur retenu par ses interfaces publiques. Exposer les commandes minimales de lancement, arrêt et consultation ; aucun shell arbitraire par API.
-- [ ] Implémenter le registre de workflows textuels, la projection SQLite et la normalisation idempotente des événements. Capturer les métriques natives disponibles dès la première exécution.
-- [ ] Créer Live (graphe, timeline, inspection, erreurs et arrêt), Library en lecture seule et historique minimal. S’inspirer d’Agent Monitor sans copier son code tant que les droits ne sont pas clarifiés ; aucune création graphique.
-- [ ] Vérifier la sécurité locale, les migrations, la reconnexion SSE, l’annulation et la persistance après redémarrage. Vérifier réellement l’UI avec Playwright.
+- [x] Initialiser TypeScript, React/Vite, React Flow, Hono et SQLite, avec versions exactes et lockfile.
+- [x] Brancher Pi RPC 1.6.1 et Ollama local. Exposer le lancement, l’arrêt et la consultation. L’API accepte seulement des identifiants de workflows synthétiques.
+- [x] Découvrir les définitions textuelles, appliquer la migration SQLite à l’ouverture et persister des événements idempotents avec les métriques natives disponibles.
+- [x] Livrer Live avec graphe et inspecteur, Library en lecture seule et History, à partir des comportements observés dans Agent Monitor.
+- [x] Vérifier les refus d’accès, les migrations, la reconnexion SSE, l’annulation et la persistance, dont le parcours réel dans Chrome via Playwright.
 
-**Gate :** un workflow local sur fixture synthétique est lancé, observable et arrêtable, puis consultable après redémarrage. Un nouveau workflow est découvert sans modification de l’UI. L’application fonctionne hors ligne ; absence d’événement ou de métrique visible comme inconnue. Pas de pages fictives pour les fonctionnalités futures.
+**Gate synthétique atteint.** Le scénario de correction du README a tourné avec `qwen3.5:4b` déjà installé. La vérification indépendante a confirmé les quatre critères. Le navigateur a affiché les outils, le diff et le résultat. Une coupure SSE provoquée a donné lieu à une reprise avec `Last-Event-ID`. L’arrêt depuis Live a produit `cancelled`. Après un SIGKILL, Pi est sorti, le serveur a rapproché le run en `interrupted`, et History a conservé les exécutions antérieures. Un fichier de workflow ajouté pendant que le serveur tournait a été découvert dans Library et lancé. Son dépassement de délai a été affiché comme un échec.
+
+**Vérifications locales.** Compilation Vite, contrôle TypeScript, huit tests Vitest et neuf sondes Seatbelt réussis. Playwright a couvert Live, Library, History et la mise en page à 390 px. Les essais ont utilisé des dossiers de travail synthétiques, un environnement de processus minimal et un magasin Ollama de test contenant uniquement les fichiers du modèle existant. Voir le [démarrage](../README.md#démarrage).
+
+**Périmètre.** Exécution validée sous macOS avec un seul modèle et la fixture de salutation. Les mesures du modèle restent propres à chaque exécution. Le gate des projets réels et de l’automatisation nocturne reste fermé.
 
 ## V0.2 — Agents opérationnels et automatisation
 

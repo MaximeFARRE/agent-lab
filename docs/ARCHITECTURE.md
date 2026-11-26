@@ -1,6 +1,6 @@
 # Architecture et contrats
 
-**Statut :** Pi RPC retenu ; prototype testé sur fixture synthétique. V0.1 autorisée dans ce périmètre ; accès aux projets réels et automatisation nocturne interdits tant que leur gate de sécurité reste ouvert.
+**Statut :** la V0.1 exécute le scénario documentaire synthétique via Pi RPC. Le gate des projets réels et de l’automatisation nocturne reste fermé.
 
 L’ordre des jalons et leurs critères de passage sont définis dans [ROADMAP.md](ROADMAP.md).
 
@@ -11,9 +11,9 @@ L’ordre des jalons et leurs critères de passage sont définis dans [ROADMAP.m
 | Application | TypeScript, Node.js LTS, un package principal | Retenu |
 | UI | React, Vite, React Flow ; Recharts si nécessaire | Retenu |
 | API locale | Hono, REST, SSE pour le flux d’événements | Retenu |
-| Données | SQLite, JSONL, fichiers texte ; Zod aux frontières | Retenu |
-| Moteur | Orchestration locale minimale autour de Pi RPC | Prototype P0 validé sur fixture synthétique seulement |
-| Harness local | Pi RPC ; modèle local via MLX-LM ou Ollama | Appels d’outils testés ; choix du modèle selon tâche et ressources |
+| Données | `node:sqlite`, JSONL, fichiers texte et Zod | En service |
+| Moteur | Orchestration locale minimale autour de Pi RPC 1.6.1 | En service sur fixture synthétique |
+| Harness local | Pi RPC et Ollama avec `qwen3.5:4b` | Modèle et endpoint fixés pour la V0.1 |
 | Archon | Non retenu comme dépendance initiale | Évalué en P0 |
 | CLI distantes | Codex / Claude Code, modes non interactifs officiels | Opt-in, intégration et quotas à vérifier |
 | Collecteurs | ccusage, macmon sur Apple Silicon | Retenus sous réserve de compatibilité |
@@ -92,25 +92,25 @@ Arborescence indicative ; créer les dossiers seulement quand un besoin existe. 
 
 SQLite : `runs`, `steps`, `attempts`, `events`, puis `usage`, `hardware_samples`, `evaluations`, `artifacts`, `experiments` lorsque nécessaires. Identifiants stables, références parentales, timestamps UTC, versions, état, provenance. Capturer le commit et l’empreinte des configurations non commitées réellement exécutées ; ne pas supposer que le SHA suffit. Migrations versionnées et sauvegardes locales. Les traces JSONL brutes sont locales, limitées et expurgées des secrets autant que possible ; les références vers les résultats sont conservées dans SQLite.
 
-## 5. Contrat d’événements interne (proposé)
+## 5. Contrat d’événements interne
 
-```json
-{
-  "schema_version": 1,
-  "event_id": "evt_001",
-  "run_id": "run_042",
-  "step_id": "step_003",
-  "attempt_id": "attempt_002",
-  "timestamp": "2026-11-25T03:04:12Z",
-  "source": "pi",
-  "type": "tool.completed",
-  "payload": {"tool": "read_file", "path": "README.md", "duration_ms": 12}
-}
-```
+Chaque événement public comporte `schemaVersion`, `eventId`, `sequence`, `runId`, `stepId`, `attemptId`, `timestamp`, `source`, `sourceSequence`, `type` et `payload`. `sequence` est le curseur SQLite. `sourceSequence` désigne la ligne native de `pi.jsonl` lorsqu’elle existe. Les événements Pi sont dédupliqués par exécution, ordre natif et type projeté. Les transitions et leurs événements internes sont écrits dans la même transaction.
 
-Types envisagés : `run.started`, `step.started`, `model.started`, `tool.started`, `tool.completed`, `usage.updated`, `validation.completed`, `retry.started`, `step.completed`, `run.completed`, `run.failed`, `run.cancelled`. Les identifiants d’étape/tentative sont optionnels pour les événements de run. Seuls les événements réellement fournis ou dérivés par une règle explicite sont émis. Conserver la référence à l’événement brut, sa source et son ordre lorsque disponibles. Utiliser une clé d’idempotence stable ; différencier totaux cumulés et deltas, et ne pas compter le cache deux fois. Une source non disponible reste `null`.
+Les étapes et exécutions émettent leurs transitions (`run.started`, `step.started`, `run.succeeded`, `run.cancelled`, `run.interrupted`, etc.). Les événements Pi exposent les commandes RPC, les démarrages de modèle et retours d’outils. `usage.reported` provient des réponses assistant finales avec usage rapporté. Les deltas intermédiaires sont ignorés et le total natif est additionné tel quel. Les champs indisponibles sont `null`. La trace JSONL brute est locale et limitée à 8 Mio par run. L’API expose seulement la projection, dont le texte final, les sorties et les diffs disponibles.
 
-REST pour actions et lectures, SSE pour les nouveaux événements ; reprise par curseur et resynchronisation de l’état après déconnexion. Les noms d’endpoints et schémas exacts sont à figer pendant le spike, pas à inventer avant d’avoir observé les interfaces réelles.
+Routes V0.1 :
+
+| Route | Contrat |
+| --- | --- |
+| `GET /api/library` | Workflows, agents, skills et fixture synthétique découverts, erreurs de définition |
+| `GET /api/runs?offset=0` | Historique par pages de 30 |
+| `POST /api/runs` | Objet JSON strict `{"workflowId":"greeting-doc"}` |
+| `GET /api/runs/:id` | Instantané, états et usage rapporté |
+| `POST /api/runs/:id/stop` | Objet JSON vide |
+| `GET /api/runs/:id/events?before=<séquence>` | Jusqu’à 75 événements précédant le curseur |
+| `GET /api/runs/:id/stream?after=<séquence>` | SSE `trace` avec identifiant SQLite. `Last-Event-ID` l’emporte sur `after` |
+
+Le navigateur relit la projection à la connexion et à l’arrivée de traces. Le serveur termine le flux d’une exécution terminale après avoir livré les événements restants. La reprise après un crash réconcilie les exécutions actives en `interrupted`. Un arrêt demandé passe par l’abandon RPC puis la terminaison bornée du processus. Le statut final est écrit après sa sortie.
 
 ## 6. Exécution et routage
 
@@ -121,6 +121,9 @@ Routage initial : script si déterministe ; petit modèle local adapté ; modèl
 Planification : utiliser le moteur ou le planificateur système (macOS : launchd), jamais deux déclencheurs pour la même tâche. Définir explicitement la politique de rattrapage après veille et empêcher les exécutions concurrentes du même job. Un ordinateur éteint ne lance pas de tâche.
 
 ## 7. Sécurité locale
+
+En V0.1, les définitions strictes et l’API refusent les chemins de projet, commandes et horaires. Le scénario fixe prépare les deux fichiers P0 aux octets vérifiés. Le processus Pi démarre avec un environnement minimal et les profils Seatbelt de P0. Une extension de confiance réutilise ses outils de lecture et d’édition avec des opérations bornées aux deux fichiers de la fixture, sans écriture du script. Le port fixe impose un seul superviseur et un index SQLite interdit deux exécutions actives. Ces garanties concernent la tranche synthétique. Les profils Seatbelt gardent les limites de [l’audit P0](AUDIT.md#8-isolation-et-gates--26-novembre-2026).
+
 
 | Niveau | Accès |
 | --- | --- |

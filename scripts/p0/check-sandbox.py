@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Exercise the P0 synthetic-only Seatbelt policy; not a security certification."""
 import json
-import os
 import subprocess
 import sys
 import tempfile
@@ -53,11 +52,12 @@ with tempfile.TemporaryDirectory(prefix='p0-check-', dir=local) as td, tempfile.
     script = tmp / 'probe.py'
     script.write_text(probe)
     params = {'HOME_ROOT': str(Path.home()), 'REPO': str(target), 'AGENT': str(agent),
-              'PI': str(project / '.local/p0-tools'), 'TMP': str(tmp), 'MODEL_CONFIG': str(config)}
+              'PI': str(project / 'node_modules'), 'TMP': str(tmp), 'MODEL_CONFIG': str(config)}
     cmd = ['/usr/bin/sandbox-exec', '-f', str(project / 'scripts/p0/synthetic.sb')]
     for name, value in params.items():
         cmd += ['-D', f'{name}={value}']
-    env = dict(os.environ, TARGET=str(target), OUTSIDE=str(outside), OTHER=str(other), TMPDIR=str(tmp))
+    env = {'PATH': '/usr/bin:/bin', 'HOME': str(tmp), 'TARGET': str(target), 'OUTSIDE': str(outside),
+           'OTHER': str(other), 'TMPDIR': str(tmp)}
     result = subprocess.run(cmd + ['/usr/bin/python3', str(script)], env=env, text=True, capture_output=True, timeout=15)
     if result.returncode:
         print(result.stderr, file=sys.stderr)
