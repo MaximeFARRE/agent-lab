@@ -1,0 +1,113 @@
+import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
+import { streamSSE } from 'hono/streaming';
+import { z } from 'zod';
+import type { Store } from '../db/store.ts';
+import type { Execution } from '../features/execution/execution.ts';
+import { identifier, readLibrary } from '../features/registry/registry.ts';
+
+const browserOrigins = new Set(['http://127.0.0.1:4173', 'http://127.0.0.1:5173']);
+const hosts = new Set(['127.0.0.1:4173', '127.0.0.1:5173']);
+const limit = 75;
+const cursor = z.string().regex(/^\d{1,16}$/).transform(Number).pipe(z.number().int().nonnegative());
+const runId = z.uuid();
+const launch = z.strictObject({ workflowId: identifier });
+const stop = z.strictObject({});
+
+export function createApp(root: string, store: Store, execution: Execution, shutdown: AbortSignal) {
+  const app = new Hono();
+
+  app.use('*', async (c, next) => {
+    const host = c.req.header('Host');
+    if (!host || !hosts.has(host)) return c.json({ error: 'Hôte local requis.' }, 403);
+    const origin = c.req.header('Origin');
+    if (origin && !browserOrigins.has(origin)) return c.json({ error: 'Origine refusée.' }, 403);
+    c.header('X-Content-Type-Options', 'nosniff');
+    c.header('Referrer-Policy', 'no-referrer');
+    c.header('X-Frame-Options', 'DENY');
+    if (c.req.path.startsWith('/api/')) c.header('Cache-Control', 'no-store');
+    return next();
+  });
+
+  app.use('/api/*', async (c, next) => {
+    if (c.req.method === 'POST') {
+      const origin = c.req.header('Origin');
+      if (!origin || !browserOrigins.has(origin)) return c.json({ error: 'Origine locale requise.' }, 403);
+      if (c.req.header('Content-Type')?.split(';')[0].trim().toLowerCase() !== 'application/json') {
+        return c.json({ error: 'Une requête JSON est requise.' }, 415);
+      }
+      return bodyLimit({ maxSize: 1024 })(c, next);
+    }
+    return next();
+  });
+
+  app.get('/api/library', (c) => c.json(readLibrary(root)));
+  app.get('/api/runs', (c) => {
+    const offset = cursor.safeParse(c.req.query('offset') ?? '0');
+    if (!offset.success) return c.json({ error: 'Pagination invalide.' }, 400);
+    const rows = store.list(31, offset.data);
+    return c.json({ items: rows.slice(0, 30), more: rows.length > 30 });
+  });
+
+  app.post('/api/runs', async (c) => {
+    const result = launch.safeParse(await c.req.json().catch(() => null));
+    if (!result.success) return c.json({ error: 'Seul un identifiant de workflow synthétique est accepté.' }, 400);
+    const library = readLibrary(root);
+    const workflow = library.workflows.find(({ id }) => id === result.data.workflowId);
+    if (!workflow) return c.json({ error: 'Workflow synthétique introuvable.' }, 404);
+    const agent = library.agents.find(({ id }) => id === workflow.agent)!;
+    const id = execution.start(workflow, agent.instructions);
+    if (!id) return c.json({ error: 'Une exécution est déjà active ou le serveur s’arrête.' }, 409);
+    return c.json({ id }, 201);
+  });
+
+  app.use('/api/runs/:id/*', async (c, next) => {
+    const id = c.req.param('id');
+    if (!runId.safeParse(id).success || !store.has(id)) return c.json({ error: 'Exécution introuvable.' }, 404);
+    return next();
+  });
+
+  app.get('/api/runs/:id', (c) => c.json(store.get(c.req.param('id'))));
+  app.post('/api/runs/:id/stop', async (c) => {
+    if (!stop.safeParse(await c.req.json().catch(() => null)).success) {
+      return c.json({ error: 'L’arrêt ne prend aucun paramètre.' }, 400);
+    }
+    if (!execution.stop(c.req.param('id'))) return c.json({ error: 'Cette exécution est terminée.' }, 409);
+    return c.json({ accepted: true }, 202);
+  });
+
+  app.get('/api/runs/:id/events', (c) => {
+    const before = cursor.safeParse(c.req.query('before') ?? String(Number.MAX_SAFE_INTEGER));
+    if (!before.success) return c.json({ error: 'Curseur invalide.' }, 400);
+    const items = store.events(c.req.param('id'), before.data, limit + 1, 'before');
+    return c.json({ items: items.slice(0, limit).reverse(), more: items.length > limit });
+  });
+
+  app.get('/api/runs/:id/stream', (c) => {
+    const parsed = cursor.safeParse(c.req.header('Last-Event-ID') || c.req.query('after') || '0');
+    if (!parsed.success) return c.json({ error: 'Curseur invalide.' }, 400);
+    const id = c.req.param('id');
+    c.header('Cache-Control', 'no-cache, no-transform');
+    return streamSSE(c, async (stream) => {
+      let last = parsed.data;
+      let pulse = Date.now();
+      await stream.writeSSE({ event: 'ready', data: '{}' });
+      while (!stream.aborted && !shutdown.aborted) {
+        const events = store.events(id, last, limit);
+        for (const event of events) {
+          await stream.writeSSE({ id: String(event.sequence), event: 'trace', data: JSON.stringify(event) });
+          last = event.sequence;
+        }
+        if (events.length === limit) continue;
+        if (Date.now() - pulse > 10000) {
+          await stream.write(': heartbeat\n\n');
+          pulse = Date.now();
+        }
+        await stream.sleep(250);
+      }
+    });
+  });
+
+  app.all('/api/*', (c) => c.json({ error: 'Route introuvable.' }, 404));
+  return app;
+}

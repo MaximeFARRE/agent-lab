@@ -1,0 +1,170 @@
+import { spawn } from 'node:child_process';
+import { appendFileSync, closeSync, openSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { normalizePi, record } from '../features/monitoring/pi-events.ts';
+import type { RunEvent } from '../shared/contracts.ts';
+
+export const model = 'qwen3.5:4b';
+export const harness = 'Pi RPC 1.6.1';
+export const endpoint = 'http://127.0.0.1:19478';
+export const budget = 8 * 1024 * 1024;
+const modelConfig = {
+  providers: { local: { baseUrl: `${endpoint}/v1`, api: 'openai-completions', apiKey: 'local',
+    models: [{ id: model, contextWindow: 8192, maxTokens: 1024, reasoning: false }] } },
+};
+export const modelsJson = JSON.stringify(modelConfig);
+export const settingsJson = JSON.stringify({ retry: { enabled: false }, compaction: { enabled: false } });
+export const minimalEnv = (home: string) => ({
+  HOME: home, TMPDIR: home, PATH: '/usr/bin:/bin:/opt/homebrew/bin', LANG: 'en_US.UTF-8',
+});
+
+interface PiRun {
+  root: string;
+  directory: string;
+  instructions: string;
+  signal: AbortSignal;
+  event: (sequence: number, type: string, payload: RunEvent['payload']) => void;
+}
+
+export async function runPi({ root, directory, instructions, signal, event }: PiRun): Promise<void> {
+  signal.throwIfAborted();
+  const cwd = join(directory, 'repo');
+  const agent = join(directory, 'agent');
+  const scratch = join(directory, 'tmp');
+  const dependencies = join(root, 'node_modules');
+  const params = {
+    HOME_ROOT: homedir(), REPO: cwd, AGENT: agent, PI: dependencies, TMP: scratch, MODEL_CONFIG: join(agent, 'models.json'),
+  };
+  const args = ['-f', join(root, 'scripts/p0/synthetic.sb'),
+    ...Object.entries(params).flatMap(([name, value]) => ['-D', `${name}=${value}`]),
+    process.execPath, join(dependencies, '@earendil-works/pi-coding-agent/dist/bundle/cli.js'),
+    '--provider', 'local', '--model', model, '--mode', 'rpc', '--no-session', '--offline',
+    '--no-mcp', '--no-extensions', '--no-skills', '--no-prompt-templates', '--no-context-files',
+    '--extension', join(agent, 'fixture-tools.mjs'), '--no-builtin-tools', '--tools', 'read_fixture,edit_fixture',
+    '--thinking', 'off'];
+  const raw = openSync(join(directory, 'pi.jsonl'), 'wx', 0o600);
+  try {
+    const errors = openSync(join(directory, 'pi.stderr'), 'wx', 0o600);
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const child = spawn('/usr/bin/sandbox-exec', args, {
+          cwd, detached: true, env: { ...minimalEnv(scratch), PI_CODING_AGENT_DIR: agent,
+            PI_OFFLINE: '1', PI_SKIP_VERSION_CHECK: '1', PI_TELEMETRY: '0' },
+        });
+        let exitTimer: NodeJS.Timeout | undefined;
+        let killTimer: NodeJS.Timeout | undefined;
+        let failure: Error | undefined;
+        let success = false;
+        let stopReason = '';
+        let stopError: string | undefined;
+        let buffer = '';
+        let sequence = 0;
+        let received = 0;
+        let stderrBytes = 0;
+
+        function signalGroup(kind: NodeJS.Signals) {
+          if (!child.pid || child.exitCode !== null || child.signalCode !== null) return;
+          try {
+            process.kill(-child.pid, kind);
+          } catch (error) {
+            if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
+          }
+        }
+
+        function stop(graceMs: number) {
+          if (exitTimer || killTimer) return;
+          exitTimer = setTimeout(() => {
+            signalGroup('SIGTERM');
+            killTimer = setTimeout(() => signalGroup('SIGKILL'), 1000);
+          }, graceMs);
+        }
+
+        function send(command: Record<string, unknown>) {
+          if (!child.stdin.destroyed && !child.stdin.writableEnded) child.stdin.write(JSON.stringify(command) + '\n');
+        }
+
+        function abort() {
+          send({ id: 'stop', type: 'abort' });
+          stop(2000);
+        }
+
+        function fail(error: Error) {
+          failure ??= error;
+          child.stdin.end();
+          stop(250);
+        }
+
+        child.on('error', fail);
+        child.stdin.on('error', (error: Error) => {
+          if (!signal.aborted && !success) fail(error);
+        });
+        child.stderr.on('data', (chunk: Buffer) => {
+          const limit = 64 * 1024;
+          if (stderrBytes >= limit) return;
+          try {
+            appendFileSync(errors, chunk.subarray(0, limit - stderrBytes));
+            stderrBytes += chunk.length;
+          } catch (error) {
+            fail(error as Error);
+          }
+        });
+        child.stdout.setEncoding('utf8');
+        child.stdout.on('data', (chunk: string) => {
+          if (failure) return;
+          try {
+            received += Buffer.byteLength(chunk);
+            if (received > budget) throw new Error('La trace Pi dépasse 8 Mio.');
+            const lines = (buffer + chunk).split('\n');
+            buffer = lines.pop()!;
+            for (const line of lines) {
+              appendFileSync(raw, line + '\n');
+              sequence++;
+              const native = record(JSON.parse(line));
+              for (const projected of normalizePi(native)) event(sequence, projected.type, projected.payload);
+              if (native.type === 'response' && native.id === 'document') {
+                if (native.success !== true || record(native.data).disposition === 'handled') {
+                  throw new Error('Pi a refusé la consigne documentaire.');
+                }
+              }
+              if (native.type === 'message_end' && record(native.message).role === 'assistant') {
+                const message = record(native.message);
+                stopReason = String(message.stopReason);
+                stopError = typeof message.errorMessage === 'string' ? message.errorMessage.slice(0, 500) : undefined;
+              }
+              if (native.type === 'agent_settled') {
+                if (signal.aborted) {
+                  child.stdin.end();
+                  stop(500);
+                } else if (native.aborted === true || stopReason !== 'stop') {
+                  throw new Error(stopError || 'Pi s’est arrêté sans réponse finale.');
+                } else {
+                  success = true;
+                  child.stdin.end();
+                  stop(1500);
+                }
+              }
+            }
+          } catch (error) {
+            fail(error instanceof Error ? error : new Error('Trace Pi invalide.'));
+          }
+        });
+        child.on('close', (code, kind) => {
+          clearTimeout(exitTimer);
+          clearTimeout(killTimer);
+          signal.removeEventListener('abort', abort);
+          if (signal.aborted) reject(signal.reason);
+          else if (failure) reject(failure);
+          else if (!success || code !== 0) reject(new Error(`Pi s’est arrêté (${kind ?? code}) avant une fin RPC valide. Voir pi.stderr.`));
+          else resolve();
+        });
+        signal.addEventListener('abort', abort, { once: true });
+        send({ id: 'document', type: 'prompt', message: instructions });
+      });
+    } finally {
+      closeSync(errors);
+    }
+  } finally {
+    closeSync(raw);
+  }
+}
