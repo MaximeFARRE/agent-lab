@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -102,6 +102,22 @@ describe('registre synthétique', () => {
 });
 
 describe('migration et projection', () => {
+  it('supprime le répertoire temporaire après annulation sans supprimer les résultats', async () => {
+    for (const entry of ['fixtures', 'src/integrations', 'scripts/p0', 'scripts/evaluate-p0-documentation.py', 'package-lock.json']) {
+      const destination = join(directory, entry);
+      mkdirSync(join(destination, '..'), { recursive: true });
+      cpSync(join(root, entry), destination, { recursive: true });
+    }
+    mkdirSync(join(directory, 'data/runs'), { recursive: true });
+    const execution = new Execution(directory, store);
+    const id = execution.start(workflow, 'Synthetic test')!;
+    await Promise.resolve();
+    execution.stop(id);
+    await execution.close();
+    expect(store.get(id)?.status).toBe('cancelled');
+    expect(existsSync(join(directory, 'data/runs', id, 'repo/README.md'))).toBe(true);
+    expect(existsSync(join(directory, 'data/runs', id, 'tmp'))).toBe(false);
+  });
   it('déduplique un événement Pi et agrège les réponses achevées sans recalculer le total natif', () => {
     const id = createRun();
     const [done, usage] = normalizePi({ type: 'message_end', message: {

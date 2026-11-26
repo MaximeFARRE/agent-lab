@@ -1,6 +1,6 @@
 import { execFile, execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { copyFileSync, lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, lstatSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import type { Store } from '../../db/store.ts';
@@ -77,11 +77,13 @@ export class Execution {
   private async run(id: string, workflow: Workflow, instructions: string, controller: AbortController) {
     const signal = controller.signal;
     const stopAt = setTimeout(() => controller.abort(timedOut), workflow.timeoutSeconds * 1000);
+    const directory = join(this.root, 'data/runs', id);
+    let created = false;
     try {
-      const directory = join(this.root, 'data/runs', id);
       this.store.step(id, 'prepare', 'running');
       signal.throwIfAborted();
       mkdirSync(directory, { mode: 0o700 });
+      created = true;
       for (const dir of ['repo', 'agent', 'tmp']) mkdirSync(join(directory, dir), { mode: 0o700 });
       for (const { name, bytes } of readGreeting(this.root)) {
         writeFileSync(join(directory, 'repo', name), bytes, { flag: 'wx', mode: 0o600 });
@@ -127,6 +129,13 @@ export class Execution {
       else this.store.finish(id, 'failed', error instanceof Error ? error.message.slice(0, 1000) : 'Erreur inattendue.');
     } finally {
       clearTimeout(stopAt);
+      if (created) {
+        try {
+          rmSync(join(directory, 'tmp'), { recursive: true, force: true });
+        } catch (error) {
+          console.error('Nettoyage temporaire impossible :', error instanceof Error ? error.message : error);
+        }
+      }
     }
   }
 }

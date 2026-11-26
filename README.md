@@ -39,7 +39,7 @@ L’installation initiale des dépendances peut nécessiter Internet. À l’ex�
 
 Copier [greeting-doc.json](workflows/greeting-doc.json) sous un nouvel identifiant dans `workflows/` et adapter le titre, la description, l’agent ou le délai (5 à 180 secondes). Le nom du fichier fournit l’identifiant. Le scénario accepte uniquement `fixture: "greeting"`. Les agents sont des fichiers Markdown synthétiques dans `agents/`. Les éventuels `skills/<identifiant>/SKILL.md` sont consultables dans **Library**. Revenir sur cet écran ou recharger la page pour relire les fichiers.
 
-SQLite conserve l’historique et les événements dans `data/agent-lab.sqlite`. Les fichiers de travail, traces JSONL et diagnostics Pi restent dans `data/runs/<id>/`, hors Git. Pour sauvegarder ces données, arrêter Agent Lab puis copier le dossier `data/`.
+SQLite conserve l’historique et les événements dans `data/agent-lab.sqlite`. Les fichiers de travail, traces JSONL et diagnostics Pi restent dans `data/runs/<id>/`, hors Git. Le répertoire temporaire d’une nouvelle exécution est supprimé à sa fin ; les anciens répertoires ne sont pas modifiés. Pour sauvegarder ces données, arrêter Agent Lab puis copier le dossier `data/`.
 
 ## Contrôles
 
