@@ -37,11 +37,15 @@
 
 ## V0.2 — Agents opérationnels et automatisation
 
-- [ ] Git Guardian : script déterministe, liste de dépôts autorisés, rapport exact ; remote connu et fraîcheur explicites, aucun fetch par défaut.
-- [ ] Documentation Agent : skill standard, petit modèle local, diff factuel limité aux fichiers autorisés, validation indépendante, espace isolé si écriture.
+**Périmètre livré : fixtures synthétiques uniquement.** Les projets réels et la planification restent interdits tant que leur gate n’est pas validé. Git Guardian utilise les références locales et la documentation utilise Pi avec skills sélectionnés et deux tentatives maximum. La planification nocturne et les usages sur projets réels ne sont pas validés.
+
+**Vérifications synthétiques :** Git Guardian a relevé une branche propre avec un commit d’avance en 0,23 s ; la documentation a été corrigée et ses quatre critères indépendants ont réussi en 50 s avec le modèle local. Pi a confirmé par RPC le chargement du seul skill sélectionné. Une seconde tentative après échec a été vérifiée avec un Pi simulé. Quinze tests Vitest, un parcours Playwright avec API simulée et les neuf sondes Seatbelt ont réussi ; le navigateur a aussi été contrôlé sur les résultats réels. Ces mesures ne constituent pas un benchmark et le gate ci-dessous demeure non atteint.
+
+- [ ] Git Guardian : script déterministe sur fixture synthétique livré ; liste de dépôts réels autorisés et exploitation réelle non validées.
+- [ ] Documentation Agent : instructions de skill sélectionnées, modèle local, diff et évaluation indépendante sur fixture ; usage réel non validé.
 - [ ] Intégrer les loops bornées, limites, approbations, reprise, annulation et résultats partiels explicites.
 - [ ] Planifier la maintenance nocturne avec un seul planificateur ; empêcher les chevauchements et documenter le rattrapage après veille/arrêt.
-- [ ] Vérifier que Codex peut créer un agent/skill/workflow par fichiers ou CLI sans changer le moteur ni le frontend. MCP uniquement si nécessaire.
+- [ ] Les variantes des deux capacités synthétiques sont définies par fichiers ; de nouveaux types d’actions nécessitent encore une intégration et des tests. MCP uniquement si nécessaire.
 
 **Gate :** les deux usages fonctionnent sans intervention pendant les étapes autorisées. Rapports vérifiables, permissions effectives, pas d’écriture dans le dépôt principal ni de push sans accord. La planification, le rattrapage et l’arrêt ont été testés. Les opérations nécessitant une approbation restent en attente, pas en succès.
 

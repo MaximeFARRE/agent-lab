@@ -1,7 +1,14 @@
 {
   "title": "Corriger la documentation",
-  "description": "Pi compare le README au script de salutation, corrige la commande et fait vérifier le résultat.",
+  "description": "Pi compare le README au script, corrige la documentation et fait vérifier le résultat.",
   "fixture": "greeting",
   "agent": "documentation",
-  "timeoutSeconds": 180
+  "skills": ["documentation-review"],
+  "timeoutSeconds": 180,
+  "maxAttempts": 2,
+  "steps": [
+    {"id":"prepare","label":"Préparer la fixture","description":"Créer une copie synthétique neuve.","kind":"prepare"},
+    {"id":"document","label":"Corriger le README","description":"Exécuter l’agent documentaire avec Pi RPC.","kind":"pi"},
+    {"id":"verify","label":"Vérifier le résultat","description":"Contrôler le résultat indépendamment.","kind":"verify"}
+  ]
 }

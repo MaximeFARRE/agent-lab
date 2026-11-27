@@ -1,24 +1,23 @@
 import { lstatSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import type { Library, StepDefinition } from '../../shared/contracts.ts';
-import { readGreeting } from '../../integrations/greeting.ts';
+import type { Library } from '../../shared/contracts.ts';
+import { fixtureIds, supportsPlan, visibleFixture } from '../../integrations/synthetic.ts';
 
 export const identifier = z.string().regex(/^[a-z][a-z0-9-]{0,47}$/);
 
 const definition = z.strictObject({
   title: z.string().trim().min(1).max(100),
   description: z.string().trim().min(1).max(500),
-  fixture: z.literal('greeting'),
+  fixture: z.enum(fixtureIds),
   agent: identifier,
   timeoutSeconds: z.number().int().min(5).max(180),
+  skills: z.array(identifier).max(8).default([]),
+  maxAttempts: z.number().int().min(1).max(2).default(1),
+  steps: z.array(z.strictObject({ id: identifier, label: z.string().min(1).max(100),
+    description: z.string().min(1).max(500), kind: z.enum(['prepare', 'pi', 'verify', 'git']) })).min(2).max(8),
 });
 
-const steps: StepDefinition[] = [
-  { id: 'prepare', label: 'Préparer la fixture', description: 'Créer une copie synthétique neuve.' },
-  { id: 'document', label: 'Corriger le README', description: 'Exécuter l’agent documentaire avec Pi RPC.' },
-  { id: 'verify', label: 'Vérifier le résultat', description: 'Comparer les fichiers à la fixture attendue et contrôler la sortie du script.' },
-];
 
 function readDefinition(path: string): string {
   const file = lstatSync(path);
@@ -31,9 +30,9 @@ function readDefinition(path: string): string {
 export function readLibrary(root: string): Library {
   const library: Library = { agents: [], workflows: [], skills: [], fixture: null, errors: [] };
   try {
-    library.fixture = { id: 'greeting', files: readGreeting(root).map(({ name }) => name) };
+    library.fixture = visibleFixture(root);
   } catch {
-    library.errors.push('fixtures/greeting · Fixture synthétique absente ou modifiée.');
+    library.errors.push('Fixture documentaire synthétique absente ou modifiée.');
   }
   const skillsDir = join(root, 'skills');
   const skills = lstatSync(skillsDir, { throwIfNoEntry: false });
@@ -62,7 +61,14 @@ export function readLibrary(root: string): Library {
         } else {
           const data = definition.parse(JSON.parse(text));
           if (!library.agents.some((agent) => agent.id === data.agent)) throw new Error('Agent introuvable.');
-          library.workflows.push({ id, ...data, steps });
+          if (new Set(data.steps.map((step) => step.id)).size !== data.steps.length) throw new Error('Étapes dupliquées.');
+          if (new Set(data.skills).size !== data.skills.length) throw new Error('Skills dupliqués.');
+          if (data.skills.some((skill) => !library.skills.some((item) => item.id === skill))) throw new Error('Skill introuvable.');
+          if (!supportsPlan(data.fixture, data.steps.map((step) => step.kind))) throw new Error('Combinaison de capacités synthétiques non prise en charge.');
+          if (!data.steps.some((step) => step.kind === 'pi') && (data.skills.length || data.maxAttempts > 1)) {
+            throw new Error('Skills et tentatives réservés aux étapes Pi.');
+          }
+          library.workflows.push({ id, ...data });
         }
       } catch (error) {
         const reason = error instanceof z.ZodError

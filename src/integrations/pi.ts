@@ -23,11 +23,13 @@ interface PiRun {
   root: string;
   directory: string;
   instructions: string;
+  attempt?: number;
+  skillNames?: string[];
   signal: AbortSignal;
   event: (sequence: number, type: string, payload: RunEvent['payload']) => void;
 }
 
-export async function runPi({ root, directory, instructions, signal, event }: PiRun): Promise<void> {
+export async function runPi({ root, directory, instructions, attempt = 1, skillNames = [], signal, event }: PiRun): Promise<void> {
   signal.throwIfAborted();
   const cwd = join(directory, 'repo');
   const agent = join(directory, 'agent');
@@ -41,11 +43,13 @@ export async function runPi({ root, directory, instructions, signal, event }: Pi
     process.execPath, join(dependencies, '@earendil-works/pi-coding-agent/dist/bundle/cli.js'),
     '--provider', 'local', '--model', model, '--mode', 'rpc', '--no-session', '--offline',
     '--no-mcp', '--no-extensions', '--no-skills', '--no-prompt-templates', '--no-context-files',
+    ...skillNames.flatMap((name) => ['--skill', join(agent, 'skills', name, 'SKILL.md')]),
     '--extension', join(agent, 'fixture-tools.mjs'), '--no-builtin-tools', '--tools', 'read_fixture,edit_fixture',
     '--thinking', 'off'];
-  const raw = openSync(join(directory, 'pi.jsonl'), 'wx', 0o600);
+  const suffix = attempt === 1 ? '' : `-${attempt}`;
+  const raw = openSync(join(directory, `pi${suffix}.jsonl`), 'wx', 0o600);
   try {
-    const errors = openSync(join(directory, 'pi.stderr'), 'wx', 0o600);
+    const errors = openSync(join(directory, `pi${suffix}.stderr`), 'wx', 0o600);
     try {
       await new Promise<void>((resolve, reject) => {
         const child = spawn('/usr/bin/sandbox-exec', args, {
@@ -122,6 +126,17 @@ export async function runPi({ root, directory, instructions, signal, event }: Pi
               sequence++;
               const native = record(JSON.parse(line));
               for (const projected of normalizePi(native)) event(sequence, projected.type, projected.payload);
+              if (native.type === 'response' && native.id === 'skills') {
+                const commands = record(native.data).commands;
+                if (native.success !== true || !Array.isArray(commands)) throw new Error('Inventaire des skills Pi indisponible.');
+                const loaded = commands.map(record).filter((item) => item.source === 'skill')
+                  .map((item) => String(item.name).replace(/^skill:/, '')).sort();
+                if (JSON.stringify(loaded) !== JSON.stringify([...skillNames].sort())) {
+                  throw new Error('Les skills chargés par Pi ne correspondent pas à la sélection.');
+                }
+                event(sequence, 'skills.loaded', { skills: loaded });
+                if (!signal.aborted) send({ id: 'document', type: 'prompt', message: instructions });
+              }
               if (native.type === 'response' && native.id === 'document') {
                 if (native.success !== true || record(native.data).disposition === 'handled') {
                   throw new Error('Pi a refusé la consigne documentaire.');
@@ -159,7 +174,7 @@ export async function runPi({ root, directory, instructions, signal, event }: Pi
           else resolve();
         });
         signal.addEventListener('abort', abort, { once: true });
-        send({ id: 'document', type: 'prompt', message: instructions });
+        send({ id: 'skills', type: 'get_commands' });
       });
     } finally {
       closeSync(errors);

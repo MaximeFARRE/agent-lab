@@ -1,6 +1,6 @@
 {
   "name": "agent-lab",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -12,7 +12,10 @@
     "dev": "vite",
     "build": "vite build",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:ui": "playwright test",
+    "lint": "tsc --noEmit --noUnusedLocals --noUnusedParameters && node --check src/integrations/fixture-tools.mjs && node scripts/checks/architecture.mjs",
+    "traces:preview": "node scripts/prune-traces.mjs"
   },
   "dependencies": {
     "@earendil-works/pi-coding-agent": "1.6.1",
@@ -25,6 +28,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "1.63.0",
     "@types/node": "24.19.4",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",

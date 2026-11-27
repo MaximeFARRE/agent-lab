@@ -1,0 +1,12 @@
+{
+  "title": "Auditer Git",
+  "description": "Contrôle déterministe d’un dépôt synthétique et de ses références locales, sans réseau.",
+  "fixture": "git-synthetic",
+  "agent": "git-guardian",
+  "skills": [],
+  "timeoutSeconds": 30,
+  "steps": [
+    {"id":"setup","label":"Préparer le dépôt","description":"Créer un dépôt synthétique isolé.","kind":"prepare"},
+    {"id":"audit","label":"Auditer Git","description":"Lire la branche, les changements et la divergence locale.","kind":"git"}
+  ]
+}

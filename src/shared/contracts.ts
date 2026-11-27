@@ -1,4 +1,4 @@
-export type StepId = 'prepare' | 'document' | 'verify';
+export type StepId = string;
 export type RunStatus = 'running' | 'cancelling' | 'succeeded' | 'failed' | 'cancelled' | 'interrupted';
 export type StepStatus = 'pending' | 'running' | 'succeeded' | 'failed' | 'cancelled' | 'interrupted';
 
@@ -6,15 +6,18 @@ export interface StepDefinition {
   id: StepId;
   label: string;
   description: string;
+  kind?: 'prepare' | 'pi' | 'verify' | 'git';
 }
 
 export interface Workflow {
   id: string;
   title: string;
   description: string;
-  fixture: 'greeting';
+  fixture: 'greeting' | 'git-synthetic';
   agent: string;
   timeoutSeconds: number;
+  skills?: string[];
+  maxAttempts?: number;
   steps: StepDefinition[];
 }
 
@@ -53,6 +56,10 @@ export interface Run extends RunSummary {
   harness: string;
   usage: Usage | null;
   agentObserved: boolean;
+  attemptCount: number;
+  verdict: Record<string, unknown> | null;
+  diff: string | null;
+  report: Record<string, unknown> | null;
   steps: (StepDefinition & { status: StepStatus; startedAt: string | null; finishedAt: string | null })[];
 }
 

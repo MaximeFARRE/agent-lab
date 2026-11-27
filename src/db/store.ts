@@ -9,7 +9,9 @@ const eventColumns = `sequence, 1 AS schemaVersion, event_id AS eventId, run_id 
   source_sequence AS sourceSequence, type, payload`;
 
 type StoredEvent = Omit<RunEvent, 'sequence' | 'schemaVersion' | 'timestamp'>;
-type NewRun = Pick<Run, 'id' | 'workflow' | 'agentInstructions' | 'revision' | 'fingerprint' | 'model' | 'harness'>;
+type NewRun = Pick<Run, 'id' | 'workflow' | 'agentInstructions' | 'revision' | 'fingerprint' | 'model' | 'harness'> & {
+  provenance?: Record<string, unknown>;
+};
 type RunRow = RunSummary & Omit<NewRun, 'workflow'> & { definition: string };
 type EventRow = Omit<RunEvent, 'payload'> & { payload: string };
 
@@ -22,12 +24,10 @@ export class Store {
       this.db.exec('PRAGMA foreign_keys = ON;');
       this.transaction(() => {
         const { user_version } = this.db.prepare('PRAGMA user_version').get() as { user_version: number };
-        if (user_version === 0) {
-          this.db.exec(readFileSync(new URL('./001-initial.sql', import.meta.url), 'utf8'));
-          this.db.exec('PRAGMA user_version = 1');
-        } else if (user_version !== 1) {
-          throw new Error(`Version SQLite inconnue · ${user_version}`);
-        }
+        if (user_version > 2) throw new Error(`Version SQLite inconnue · ${user_version}`);
+        if (user_version === 0) this.db.exec(readFileSync(new URL('./001-initial.sql', import.meta.url), 'utf8'));
+        if (user_version < 2) this.db.exec(readFileSync(new URL('./002-attempts.sql', import.meta.url), 'utf8'));
+        if (user_version < 2) this.db.exec('PRAGMA user_version = 2');
       });
       this.db.exec('PRAGMA journal_mode = WAL;');
     } catch (error) {
@@ -59,13 +59,13 @@ export class Store {
   labEvent(runId: string, type: string, stepId: StepId | null, payload: RunEvent['payload'] = {}) {
     this.append({
       eventId: `${runId}:lab:${stepId ?? 'run'}:${type}`, runId, stepId,
-      attemptId: stepId === 'document' ? `${runId}:pi` : null, source: 'lab', sourceSequence: null, type, payload,
+      attemptId: null, source: 'lab', sourceSequence: null, type, payload,
     }, new Date().toISOString());
   }
 
-  piEvent(runId: string, sourceSequence: number, type: string, payload: RunEvent['payload'] = {}) {
+  piEvent(runId: string, sourceSequence: number, type: string, payload: RunEvent['payload'] = {}, stepId: StepId = 'document', attemptId = `${runId}:pi`) {
     return this.append({
-      eventId: `${runId}:pi:${sourceSequence}:${type}`, runId, stepId: 'document', attemptId: `${runId}:pi`,
+      eventId: `${attemptId}:${sourceSequence}:${type}`, runId, stepId, attemptId,
       source: 'pi', sourceSequence, type, payload,
     }, new Date().toISOString());
   }
@@ -80,9 +80,15 @@ export class Store {
           run.agentInstructions, run.revision, run.fingerprint, run.model, run.harness);
       const insertStep = this.db.prepare("INSERT INTO steps (run_id, id, status) VALUES (?, ?, 'pending')");
       for (const step of run.workflow.steps) insertStep.run(run.id, step.id);
-      this.db.prepare("INSERT INTO attempts (id, run_id, step_id) VALUES (?, ?, 'document')").run(`${run.id}:pi`, run.id);
+      const piStep = run.workflow.steps.find((step) => step.kind === 'pi' || (!step.kind && step.id === 'document'));
+      if (piStep) this.db.prepare('INSERT INTO attempts (id, run_id, step_id) VALUES (?, ?, ?)').run(`${run.id}:pi`, run.id, piStep.id);
       this.labEvent(run.id, 'run.started', null);
+      if (run.provenance) this.labEvent(run.id, 'run.provenance', null, run.provenance);
     });
+  }
+
+  addAttempt(runId: string, stepId: StepId, attemptId: string) {
+    this.db.prepare('INSERT INTO attempts (id, run_id, step_id) VALUES (?, ?, ?)').run(attemptId, runId, stepId);
   }
 
   step(id: string, stepId: StepId, status: Exclude<StepStatus, 'pending'>) {
@@ -139,7 +145,18 @@ export class Store {
     const workflow: Workflow = JSON.parse(definition);
     const steps = this.db.prepare('SELECT id, status, started_at AS startedAt, finished_at AS finishedAt FROM steps WHERE run_id = ?')
       .all(id) as unknown as Pick<Run['steps'][number], 'id' | 'status' | 'startedAt' | 'finishedAt'>[];
-    return { ...summary, workflow, steps: workflow.steps.map((step) => ({
+    const lastPayload = (type: string) => {
+      const event = this.db.prepare('SELECT payload FROM events WHERE run_id = ? AND type = ? ORDER BY sequence DESC LIMIT 1').get(id, type) as { payload: string } | undefined;
+      return event ? JSON.parse(event.payload) as Record<string, unknown> : null;
+    };
+    const diffRow = this.db.prepare(`SELECT payload FROM events WHERE run_id = ? AND type = 'tool.completed'
+      AND json_type(payload, '$.diff') = 'text' ORDER BY sequence DESC LIMIT 1`).get(id) as { payload: string } | undefined;
+    const validation = lastPayload('validation.completed');
+    const diff = validation && 'diff' in validation
+      ? typeof validation.diff === 'string' ? validation.diff : null
+      : diffRow ? JSON.parse(diffRow.payload).diff as string : null;
+    const attemptCount = (this.db.prepare('SELECT COUNT(*) AS count FROM attempts WHERE run_id = ?').get(id) as { count: number }).count;
+    return { ...summary, workflow, attemptCount, verdict: validation, report: lastPayload('git.report'), diff, steps: workflow.steps.map((step) => ({
       ...steps.find((item) => item.id === step.id)!, ...step,
     })), usage: this.usage(id), agentObserved: this.db.prepare(
       "SELECT 1 FROM events WHERE run_id = ? AND type = 'agent.started' LIMIT 1",

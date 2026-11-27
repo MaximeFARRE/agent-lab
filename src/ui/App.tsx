@@ -103,7 +103,7 @@ export function App() {
   }
 
   const workflow = library?.workflows.find((item) => item.id === workflowId) ?? library?.workflows[0];
-  const canLaunch = Boolean(library?.fixture) && !launching && !active;
+  const canLaunch = !launching && !active;
   const liveId = id ?? active?.id ?? newest?.id ?? null;
 
   return <div className="shell">
@@ -124,7 +124,7 @@ export function App() {
       <div className="environment">
         <ShieldCheck size={17} /><div><strong>Mode synthétique</strong><small>Exécution locale</small></div>
       </div>
-      <div className="version">V0.1 <span>Pi RPC</span></div>
+      <div className="version">V0.2 <span>Local</span></div>
     </aside>
     <main>
       <header className="topbar">
@@ -169,7 +169,7 @@ export function App() {
             </section>
             <section className="panel"><div className="panel-heading"><BookOpen size={18} /><h2>Skills</h2></div>
               {library?.skills.map((skill) => <details className="definition" key={skill.id}>
-                <summary>{skill.id}</summary><pre>{skill.instructions}</pre>
+                <summary>{skill.id}</summary><p>Disponible si sélectionné par le workflow.</p><pre>{skill.instructions}</pre>
               </details>)}
               {library && !library.skills.length && <p className="panel-padding">Aucun skill enregistré.</p>}
             </section>

@@ -1,11 +1,11 @@
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Store } from '../src/db/store.ts';
 import { Execution } from '../src/features/execution/execution.ts';
 import { readGreeting } from '../src/integrations/greeting.ts';
@@ -14,7 +14,7 @@ import { readLibrary } from '../src/features/registry/registry.ts';
 import { createApp } from '../src/server/app.ts';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const workflow = readLibrary(root).workflows[0];
+const workflow = readLibrary(root).workflows.find((item) => item.id === 'greeting-doc')!;
 let directory: string;
 let store: Store;
 
@@ -42,7 +42,7 @@ describe('registre synthétique', () => {
     mkdirSync(join(directory, 'agents'));
     mkdirSync(join(directory, 'workflows'));
     writeFileSync(join(directory, 'agents', 'documentation.md'), 'Synthetic only.');
-    const draft = { title: 'Nouveau workflow', description: 'Synthetic only', agent: 'documentation', fixture: 'greeting', timeoutSeconds: 60 };
+    const draft = { title: 'Nouveau workflow', description: 'Synthetic only', agent: 'documentation', fixture: 'greeting', timeoutSeconds: 60, steps: workflow.steps };
     for (const [name, definition] of [
       ['new-workflow', draft],
       ['schedule', { ...draft, schedule: '0 3 * * *' }],
@@ -99,18 +99,61 @@ describe('registre synthétique', () => {
     });
     expect(probe.status, probe.stderr).toBe(0);
   });
+
+  it('autorise la lecture du skill sélectionné sans autoriser une autre cible', () => {
+    const repo = join(directory, 'repo');
+    const agent = join(directory, 'agent');
+    cpSync(join(root, 'fixtures/greeting'), repo, { recursive: true });
+    mkdirSync(join(agent, 'skills/selected'), { recursive: true });
+    const skill = join(agent, 'skills/selected/SKILL.md');
+    writeFileSync(skill, 'Selected synthetic skill');
+    const other = join(directory, 'unselected.md');
+    writeFileSync(other, 'Other synthetic text');
+    const extension = new URL('../src/integrations/fixture-tools.mjs', import.meta.url).href;
+    const program = `
+      import assert from 'node:assert/strict';
+      import install from ${JSON.stringify(extension)};
+      const tools = {};
+      install({ registerTool: (tool) => { tools[tool.name] = tool; } });
+      const read = (path) => Promise.resolve().then(() => tools.read_fixture.execute('read', { path }));
+      assert.match((await read(${JSON.stringify(skill)})).content[0].text, /Selected synthetic skill/);
+      await assert.rejects(read(${JSON.stringify(other)}), /selected skill/);
+    `;
+    const probe = spawnSync(process.execPath, ['--input-type=module', '-e', program], {
+      cwd: repo, env: { HOME: directory, PATH: '/usr/bin:/bin', PI_CODING_AGENT_DIR: agent }, encoding: 'utf8', timeout: 5000,
+    });
+    expect(probe.status, probe.stderr).toBe(0);
+  });
 });
 
 describe('migration et projection', () => {
+  it('migre une base V0.1 et conserve ses événements et tentatives', () => {
+    const path = join(directory, 'v1.sqlite');
+    const old = new DatabaseSync(path);
+    old.exec(readFileSync(join(root, 'src/db/001-initial.sql'), 'utf8'));
+    old.exec(`PRAGMA user_version = 1;
+      INSERT INTO runs VALUES ('old', 'test', 'Ancien', 'succeeded', '2026-01-01', '2026-01-01', NULL, '{}', '', NULL, 'hash', 'model', 'pi');
+      INSERT INTO steps VALUES ('old', 'document', 'succeeded', NULL, NULL);
+      INSERT INTO attempts VALUES ('old:pi', 'old', 'document');
+      INSERT INTO events VALUES (1, 'event', 'old', 'document', 'old:pi', '2026-01-01', 'pi', 1, 'agent.started', '{}');`);
+    old.close();
+    const migrated = new Store(path);
+    expect(migrated.events('old', 0, 10)).toHaveLength(1);
+    migrated.addAttempt('old', 'document', 'old:pi:2');
+    expect(migrated.piEvent('old', 1, 'agent.started', {}, 'document', 'old:pi:2')).toBe(true);
+    expect(migrated.events('old', 0, 10)).toHaveLength(2);
+    migrated.close();
+  });
+
   it('supprime le répertoire temporaire après annulation sans supprimer les résultats', async () => {
-    for (const entry of ['fixtures', 'src/integrations', 'scripts/p0', 'scripts/evaluate-p0-documentation.py', 'package-lock.json']) {
+    for (const entry of ['fixtures', 'src', 'scripts/p0', 'scripts/evaluate-p0-documentation.py', 'scripts/create-smoke-fixture.sh', 'package-lock.json']) {
       const destination = join(directory, entry);
       mkdirSync(join(destination, '..'), { recursive: true });
       cpSync(join(root, entry), destination, { recursive: true });
     }
     mkdirSync(join(directory, 'data/runs'), { recursive: true });
     const execution = new Execution(directory, store);
-    const id = execution.start(workflow, 'Synthetic test')!;
+    const id = execution.start({ ...workflow, skills: [] }, 'Synthetic test')!;
     await Promise.resolve();
     execution.stop(id);
     await execution.close();
@@ -166,6 +209,25 @@ describe('migration et projection', () => {
 describe('API locale et flux', () => {
   const origin = 'http://127.0.0.1:4173';
   const headers = { Host: '127.0.0.1:4173', Origin: origin, 'Content-Type': 'application/json' };
+
+  it('transmet au moteur uniquement les skills explicitement sélectionnés', async () => {
+    for (const entry of ['fixtures', 'agents', 'workflows', 'skills']) {
+      cpSync(join(root, entry), join(directory, entry), { recursive: true });
+    }
+    mkdirSync(join(directory, 'skills/unused'));
+    writeFileSync(join(directory, 'skills/unused/SKILL.md'), 'UNSELECTED_SECRET_SYNTHETIC');
+    const execution = new Execution(directory, store);
+    const start = vi.spyOn(execution, 'start').mockReturnValue('12345678-1234-4123-8123-123456789abc');
+    const app = createApp(directory, store, execution, new AbortController().signal);
+    const response = await app.request(origin + '/api/runs', {
+      method: 'POST', headers, body: JSON.stringify({ workflowId: 'greeting-doc' }),
+    });
+    expect(response.status).toBe(201);
+    const instructions = start.mock.calls[0][1];
+    expect(instructions).toContain('documentation-review');
+    expect(instructions).not.toContain('UNSELECTED_SECRET_SYNTHETIC');
+    expect(start.mock.calls[0][2]?.map((skill) => skill.id)).toEqual(['documentation-review']);
+  });
 
   it('bloque les origines étrangères, les hôtes étrangers, les chemins, commandes et plannings', async () => {
     const app = createApp(root, store, new Execution(root, store), new AbortController().signal);

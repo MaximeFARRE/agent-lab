@@ -55,9 +55,11 @@ export function createApp(root: string, store: Store, execution: Execution, shut
     const library = readLibrary(root);
     const workflow = library.workflows.find(({ id }) => id === result.data.workflowId);
     if (!workflow) return c.json({ error: 'Workflow synthétique introuvable.' }, 404);
-    if (!library.fixture) return c.json({ error: 'La fixture synthétique est absente ou modifiée.' }, 409);
+    if (workflow.steps.some((step) => step.kind === 'pi') && !library.fixture) return c.json({ error: 'La fixture synthétique est absente ou modifiée.' }, 409);
     const agent = library.agents.find(({ id }) => id === workflow.agent)!;
-    const id = execution.start(workflow, agent.instructions);
+    const selected = (workflow.skills ?? []).map((id) => library.skills.find((skill) => skill.id === id)!);
+    const instructions = [agent.instructions, ...selected.map((skill) => `Skill ${skill.id}:\n${skill.instructions}`)].join('\n\n');
+    const id = execution.start(workflow, instructions, selected);
     if (!id) return c.json({ error: 'Une exécution est déjà active ou le serveur s’arrête.' }, 409);
     return c.json({ id }, 201);
   });

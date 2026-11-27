@@ -42,7 +42,13 @@ export function Live({ id, onTerminal }: { id: string; onTerminal: () => void })
     {error ? <><CircleAlert size={24} /><h2 role="alert">{error}</h2></> : <><Activity size={24} /><h2>Chargement de l’exécution</h2></>}
   </div>;
 
-  const visible = stepId ? events.filter((event) => event.stepId === stepId) : events;
+  const visible = (stepId ? events.filter((event) => event.stepId === stepId) : events).filter((event) =>
+    event.type !== 'tool.started' || typeof event.payload.callId !== 'string' || !events.some((other) => other.type === 'tool.completed' && other.attemptId === event.attemptId && other.payload.callId === event.payload.callId))
+    .map((event) => {
+      if (event.type !== 'tool.completed' || typeof event.payload.callId !== 'string') return event;
+      const start = events.find((other) => other.type === 'tool.started' && other.attemptId === event.attemptId && other.payload.callId === event.payload.callId);
+      return start ? { ...event, payload: { ...event.payload, path: start.payload.path, startedAt: start.timestamp } } : event;
+    });
   const step = stepId ? run.steps.find((step) => step.id === stepId) : null;
 
   return <>
@@ -58,6 +64,17 @@ export function Live({ id, onTerminal }: { id: string; onTerminal: () => void })
       </div>
     </section>
     {run.error && <p className="banner" role="alert"><CircleAlert size={17} />{run.error}</p>}
+    {run.verdict && <section className="panel inspect-block" aria-label="Résultat final"><h3>Vérification indépendante : {run.verdict.passed === true ? 'réussie' : 'échouée'}</h3>
+      {run.report && <dl>
+        <dt>Branche</dt><dd>{String(run.report.branch ?? 'Indisponible')}</dd>
+        <dt>Suivi local</dt><dd>{String(run.report.upstream ?? 'Indisponible')}</dd>
+        <dt>Commits en avance</dt><dd>{number(typeof run.report.ahead === 'number' ? run.report.ahead : null)}</dd>
+        <dt>Commits en retard</dt><dd>{number(typeof run.report.behind === 'number' ? run.report.behind : null)}</dd>
+        <dt>Modifications</dt><dd>{run.report.dirty === true ? 'Présentes' : run.report.dirty === false ? 'Aucune' : 'Indisponible'}</dd>
+        <dt>Fraîcheur</dt><dd>Dernières références locales, sans fetch</dd>
+      </dl>}
+      {run.diff && <><h4>Diff</h4><pre className="diff">{run.diff}</pre></>}
+    </section>}
     {(error || actionError) && <p className="banner" role="alert">{error || actionError}</p>}
     <div className="live-grid">
       <div className="workspace">
@@ -113,7 +130,7 @@ export function Live({ id, onTerminal }: { id: string; onTerminal: () => void })
           </div>
           <div className="inspect-block"><h3>Agent observé</h3>
             {run.agentObserved
-              ? <div className="observed"><Bot size={17} /><span><strong>{run.workflow.agent}</strong><small>{run.harness} · 1 tentative</small></span></div>
+              ? <div className="observed"><Bot size={17} /><span><strong>{run.workflow.agent}</strong><small>{run.harness} · {run.attemptCount} tentative{run.attemptCount > 1 ? 's' : ''}</small></span></div>
               : <p>Aucun démarrage d’agent observé.</p>}
             <details className="instructions"><summary>Consigne enregistrée</summary><pre>{run.agentInstructions}</pre></details>
           </div>
@@ -136,10 +153,11 @@ function EventDetail({ event }: { event: RunEvent }) {
     <h3>{eventLabel(event)}</h3>
     <dl><dt>Heure</dt><dd>{clock(event.timestamp)}</dd><dt>Source</dt><dd>{event.source === 'pi' ? 'Pi RPC' : 'Agent Lab'}</dd>
       <dt>Séquence</dt><dd>{event.sequence}</dd><dt>Ordre natif</dt><dd>{event.sourceSequence ?? '—'}</dd>
-      {event.attemptId && <><dt>Tentative</dt><dd>Pi · 1</dd></>}
+      {event.attemptId && <><dt>Tentative</dt><dd><code>{event.attemptId}</code></dd></>}
     </dl>
     {Object.keys(fields).length > 0 && <><h4>Données</h4><pre>{JSON.stringify(fields, null, 2)}</pre></>}
     {typeof text === 'string' && <><h4>Réponse</h4><pre>{text}</pre></>}
+    {typeof event.payload.callId === 'string' && <p>Appel et résultat associés · {event.payload.callId}</p>}
     {typeof output === 'string' && <><h4>Sortie de l’outil</h4><pre>{output}</pre></>}
     {typeof diff === 'string' && <><h4>Diff</h4><pre className="diff">{diff}</pre></>}
   </div>;

@@ -1,6 +1,6 @@
 # Architecture et contrats
 
-**Statut :** la V0.1 exécute le scénario documentaire synthétique via Pi RPC. Le gate des projets réels et de l’automatisation nocturne reste fermé.
+**Statut :** la V0.2 exécute des scénarios documentaires et Git synthétiques. Le gate des projets réels et de l’automatisation nocturne reste fermé.
 
 L’ordre des jalons et leurs critères de passage sont définis dans [ROADMAP.md](ROADMAP.md).
 
@@ -90,25 +90,27 @@ Arborescence indicative ; créer les dossiers seulement quand un besoin existe. 
 | Mesures matérielles | Collecteur local |
 | Métriques agrégées | Calcul à partir des données normalisées |
 
-SQLite : `runs`, `steps`, `attempts`, `events`, puis `usage`, `hardware_samples`, `evaluations`, `artifacts`, `experiments` lorsque nécessaires. Identifiants stables, références parentales, timestamps UTC, versions, état, provenance. Capturer le commit et l’empreinte des configurations non commitées réellement exécutées ; ne pas supposer que le SHA suffit. Migrations versionnées et sauvegardes locales. Les traces JSONL brutes sont locales, limitées et expurgées des secrets autant que possible ; les références vers les résultats sont conservées dans SQLite.
+SQLite : `runs`, `steps`, `attempts`, `events` (migration V2 : plusieurs tentatives par étape), puis `usage`, `hardware_samples`, `evaluations`, `artifacts`, `experiments` lorsque nécessaires. Identifiants stables, références parentales, timestamps UTC, versions, état, provenance. Capturer le commit et l’empreinte des configurations non commitées réellement exécutées ; ne pas supposer que le SHA suffit. Migrations versionnées et sauvegardes locales. Les traces JSONL brutes sont locales, limitées et expurgées des secrets autant que possible ; les références vers les résultats sont conservées dans SQLite.
 
 ## 5. Contrat d’événements interne
 
 Chaque événement public comporte `schemaVersion`, `eventId`, `sequence`, `runId`, `stepId`, `attemptId`, `timestamp`, `source`, `sourceSequence`, `type` et `payload`. `sequence` est le curseur SQLite. `sourceSequence` désigne la ligne native de `pi.jsonl` lorsqu’elle existe. Les événements Pi sont dédupliqués par exécution, ordre natif et type projeté. Les transitions et leurs événements internes sont écrits dans la même transaction.
 
-Les étapes et exécutions émettent leurs transitions (`run.started`, `step.started`, `run.succeeded`, `run.cancelled`, `run.interrupted`, etc.). Les événements Pi exposent les commandes RPC, les démarrages de modèle et retours d’outils. `usage.reported` provient des réponses assistant finales avec usage rapporté. Les deltas intermédiaires sont ignorés et le total natif est additionné tel quel. Les champs indisponibles sont `null`. La trace JSONL brute est locale et limitée à 8 Mio par run. L’API expose seulement la projection, dont le texte final, les sorties et les diffs disponibles.
+Les étapes et exécutions émettent leurs transitions (`run.started`, `step.started`, `run.succeeded`, `run.cancelled`, `run.interrupted`, etc.). Les événements Pi exposent les commandes RPC, les démarrages de modèle et retours d’outils. `usage.reported` provient des réponses assistant finales avec usage rapporté. Les deltas intermédiaires sont ignorés et le total natif est additionné tel quel. Les champs indisponibles sont `null`. Chaque trace Pi brute est locale et limitée à 8 Mio par tentative (deux tentatives au maximum). L’API expose seulement la projection, dont le texte final, les sorties et les diffs disponibles.
 
-Routes V0.1 :
+Routes actuelles :
 
 | Route | Contrat |
 | --- | --- |
 | `GET /api/library` | Workflows, agents, skills et fixture synthétique découverts, erreurs de définition |
 | `GET /api/runs?offset=0` | Historique par pages de 30 |
-| `POST /api/runs` | Objet JSON strict `{"workflowId":"greeting-doc"}` |
+| `POST /api/runs` | Objet JSON strict avec `workflowId` découvert dans le registre |
 | `GET /api/runs/:id` | Instantané, états et usage rapporté |
 | `POST /api/runs/:id/stop` | Objet JSON vide |
 | `GET /api/runs/:id/events?before=<séquence>` | Jusqu’à 75 événements précédant le curseur |
 | `GET /api/runs/:id/stream?after=<séquence>` | SSE `trace` avec identifiant SQLite. `Last-Event-ID` l’emporte sur `after` |
+
+Les étapes déclaratives suivent actuellement deux combinaisons de capacités autorisées ; les fichiers sélectionnent les agents et skills sans ajouter de commande ni de chemin. Les instructions et skills sélectionnés sont enregistrés dans SQLite. L’événement de provenance conserve la version Node, les empreintes des principaux fichiers exécutables et de configuration et, si disponible, celle du manifeste Ollama local. L’empreinte globale inclut ces éléments, mais ne garantit pas la reproduction exacte du modèle effectivement chargé, du runtime ou du système.
 
 Le navigateur relit la projection à la connexion et à l’arrivée de traces. Le serveur termine le flux d’une exécution terminale après avoir livré les événements restants. La reprise après un crash réconcilie les exécutions actives en `interrupted`. Un arrêt demandé passe par l’abandon RPC puis la terminaison bornée du processus. Le statut final est écrit après sa sortie.
 
@@ -122,7 +124,7 @@ Planification : utiliser le moteur ou le planificateur système (macOS : launchd
 
 ## 7. Sécurité locale
 
-En V0.1, les définitions strictes et l’API refusent les chemins de projet, commandes et horaires. Le scénario fixe prépare les deux fichiers P0 aux octets vérifiés. Le processus Pi démarre avec un environnement minimal et les profils Seatbelt de P0. Une extension de confiance réutilise ses outils de lecture et d’édition avec des opérations bornées aux deux fichiers de la fixture, sans écriture du script. Le port fixe impose un seul superviseur et un index SQLite interdit deux exécutions actives. Ces garanties concernent la tranche synthétique. Les profils Seatbelt gardent les limites de [l’audit P0](AUDIT.md#8-isolation-et-gates--26-novembre-2026).
+Les définitions strictes et l’API refusent les chemins de projet, commandes et horaires. Les deux capacités synthétiques utilisent soit les fichiers P0 aux octets vérifiés, soit un dépôt Git créé dans le dossier de run. Les commandes Git sont fixées par le code, sans fetch et sans shell offert au modèle. Le processus Pi démarre avec un environnement minimal et les profils Seatbelt de P0. Une extension de confiance réutilise ses outils de lecture et d’édition avec des opérations bornées aux deux fichiers de la fixture, sans écriture du script. Le port fixe impose un seul superviseur et un index SQLite interdit deux exécutions actives. Ces garanties concernent la tranche synthétique. Les profils Seatbelt gardent les limites de [l’audit P0](AUDIT.md#8-isolation-et-gates--26-novembre-2026).
 
 
 | Niveau | Accès |
@@ -135,7 +137,7 @@ En V0.1, les définitions strictes et l’API refusent les chemins de projet, co
 
 Défaut L0/L1. L’autorisation réseau est indépendante du niveau d’écriture. Le mode strict bloque les moteurs distants, les fetch et autres outils réseau ; vérifier l’application effective par sandbox ou mécanisme système avant d’annoncer une garantie hors ligne. Un worktree Git n’est pas une sandbox : protéger également le système de fichiers, les secrets et les commandes. Les agents ne modifient pas leurs budgets, politiques ni évaluateurs.
 
-Serveur lié à `127.0.0.1`, validation d’origine et des requêtes mutantes, pas de CORS ouvert, contrôle des chemins canoniques et arguments de processus ; ne pas exposer une exécution shell arbitraire par API. Utiliser un mécanisme local anti-CSRF/session si nécessaire, sans compte utilisateur distant. Journaux et données hors Git ; accès local et rétention configurables. Respecter les permissions natives des CLI, ne jamais les contourner pour l’automatisation.
+Serveur lié à `127.0.0.1`, validation d’origine et des requêtes mutantes, pas de CORS ouvert, contrôle des chemins canoniques et arguments de processus ; ne pas exposer une exécution shell arbitraire par API. Utiliser un mécanisme local anti-CSRF/session si nécessaire, sans compte utilisateur distant. Journaux et données hors Git ; la conservation des traces est documentée dans le README. Respecter les permissions natives des CLI, ne jamais les contourner pour l’automatisation.
 
 ## 8. Tests et conditions de validation
 
