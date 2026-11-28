@@ -1,18 +1,20 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Activity, ArrowLeft, ArrowRight, BookOpen, GitFork, History, Layers3, Play, Radio, ShieldCheck, Workflow as WorkflowIcon } from 'lucide-react';
+import { Activity, ArrowLeft, ArrowRight, BookOpen, GitFork, History, Layers3, Play, Radio, ShieldCheck, Gauge, BarChart3, Workflow as WorkflowIcon } from 'lucide-react';
 import type { Library, RunSummary, Workflow } from '../shared/contracts.ts';
 import { isActive } from '../shared/contracts.ts';
 import { api, historyPage, post } from './api.ts';
-import { dateTime, duration } from './format.ts';
+import { dateTime, duration, number } from './format.ts';
 import { Badge, Live } from './Live.tsx';
+import { System } from './System.tsx';
+import { Analytics } from './Analytics.tsx';
 
-const tabs = { live: { label: 'Live', icon: Activity }, library: { label: 'Library', icon: BookOpen }, history: { label: 'History', icon: History } };
+const tabs = { live: { label: 'Live', icon: Activity }, library: { label: 'Library', icon: BookOpen }, history: { label: 'History', icon: History }, system: { label: 'System', icon: Gauge }, analytics: { label: 'Analytics', icon: BarChart3 } };
 type View = keyof typeof tabs;
 
 function readLocation(): { view: View; id: string | null } {
   const params = new URLSearchParams(location.search);
   const view = params.get('view');
-  return { view: view === 'library' || view === 'history' ? view : 'live', id: params.get('run') };
+  return { view: view === 'library' || view === 'history' || view === 'system' || view === 'analytics' ? view : 'live', id: params.get('run') };
 }
 
 export function App() {
@@ -124,7 +126,7 @@ export function App() {
       <div className="environment">
         <ShieldCheck size={17} /><div><strong>Mode synthétique</strong><small>Exécution locale</small></div>
       </div>
-      <div className="version">V0.2 <span>Local</span></div>
+      <div className="version">V0.3 <span>Local</span></div>
     </aside>
     <main>
       <header className="topbar">
@@ -182,14 +184,17 @@ export function App() {
           </div>
         </div>
       </div>}
+      {view === 'system' && <System />}
+      {view === 'analytics' && <Analytics />}
       {view === 'history' && <div className="page">
         <div className="page-heading"><div><h1>Historique</h1><p>Consultez les résultats et les traces conservées sur cette machine.</p></div></div>
         <section className="panel history-panel" aria-label="Exécutions archivées">
-          <div className="table-scroll"><table><thead><tr><th>Workflow</th><th>Statut</th><th>Lancement</th><th>Durée</th><th><span className="sr-only">Consulter</span></th></tr></thead>
+          <div className="table-scroll"><table><thead><tr><th>Workflow</th><th>Statut</th><th>Lancement</th><th>Durée</th><th>Tokens</th><th>Tentatives observées</th><th><span className="sr-only">Consulter</span></th></tr></thead>
             <tbody>{history.map((run) => <tr key={run.id}>
               <td><strong>{run.title}</strong><small>{run.id.slice(0, 8)}{run.error ? ` · ${run.error}` : ''}</small></td>
               <td><Badge status={run.status} /></td>
               <td>{dateTime(run.startedAt)}</td><td>{run.finishedAt ? duration(run.startedAt, run.finishedAt) : '—'}</td>
+              <td>{number(run.totalTokens)}</td><td>{number(run.attemptCount)}</td>
               <td><button className="subtle" onClick={() => navigate('live', run.id)}>Consulter <ArrowRight size={15} /></button></td>
             </tr>)}</tbody>
           </table></div>

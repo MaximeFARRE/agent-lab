@@ -96,13 +96,18 @@ SQLite : `runs`, `steps`, `attempts`, `events` (migration V2 : plusieurs tentati
 
 Chaque événement public comporte `schemaVersion`, `eventId`, `sequence`, `runId`, `stepId`, `attemptId`, `timestamp`, `source`, `sourceSequence`, `type` et `payload`. `sequence` est le curseur SQLite. `sourceSequence` désigne la ligne native de `pi.jsonl` lorsqu’elle existe. Les événements Pi sont dédupliqués par exécution, ordre natif et type projeté. Les transitions et leurs événements internes sont écrits dans la même transaction.
 
-Les étapes et exécutions émettent leurs transitions (`run.started`, `step.started`, `run.succeeded`, `run.cancelled`, `run.interrupted`, etc.). Les événements Pi exposent les commandes RPC, les démarrages de modèle et retours d’outils. `usage.reported` provient des réponses assistant finales avec usage rapporté. Les deltas intermédiaires sont ignorés et le total natif est additionné tel quel. Les champs indisponibles sont `null`. Chaque trace Pi brute est locale et limitée à 8 Mio par tentative (deux tentatives au maximum). L’API expose seulement la projection, dont le texte final, les sorties et les diffs disponibles.
+Les étapes et exécutions émettent leurs transitions (`run.started`, `step.started`, `run.succeeded`, `run.cancelled`, `run.interrupted`, etc.). Les événements Pi exposent les commandes RPC, les démarrages de modèle et retours d’outils. `usage.reported` provient des réponses assistant finales avec usage rapporté. Les contenus des deltas intermédiaires ne sont pas projetés ; le premier delta sert uniquement à horodater une latence observée. Le total natif est additionné tel quel. Les champs indisponibles sont `null`. Chaque trace Pi brute est locale et limitée à 8 Mio par tentative (deux tentatives au maximum). L’API expose seulement la projection, dont le texte final, les sorties et les diffs disponibles.
+
+`hardware.sample` contient une mesure macmon de machine entière, toutes les cinq secondes et au plus 40 fois par run ; elle ne constitue pas une attribution matérielle à l’agent. L’énergie est estimée uniquement entre échantillons consécutifs suffisamment proches, sans extrapolation aux périodes non couvertes. L’état des processus et d’Ollama est lu à la demande pour System. Le rapport ccusage reste séparé des événements Pi et n’est jamais additionné aux runs ; son invocation est locale, bornée et interdite de réseau.
 
 Routes actuelles :
 
 | Route | Contrat |
 | --- | --- |
 | `GET /api/library` | Workflows, agents, skills et fixture synthétique découverts, erreurs de définition |
+| `GET /api/system` | Dernière mesure globale et état local disponible des processus et d’Ollama |
+| `GET /api/analytics` | Projection des 500 dernières exécutions au maximum |
+| `GET /api/ccusage` | Rapport local séparé pour les données explicitement placées dans `data/ccusage/` |
 | `GET /api/runs?offset=0` | Historique par pages de 30 |
 | `POST /api/runs` | Objet JSON strict avec `workflowId` découvert dans le registre |
 | `GET /api/runs/:id` | Instantané, états et usage rapporté |

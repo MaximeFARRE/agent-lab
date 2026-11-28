@@ -13,6 +13,7 @@ const eventLabels: Record<string, string> = {
   'step.cancelled': 'Étape annulée', 'step.interrupted': 'Étape interrompue',
   'rpc.accepted': 'Commande RPC acceptée', 'rpc.rejected': 'Commande RPC refusée', 'agent.started': 'Agent démarré',
   'skills.loaded': 'Skills sélectionnés chargés',
+  'model.timing': 'Durée observée du modèle', 'hardware.sample': 'Mesure matérielle globale',
   'agent.settled': 'Agent arrêté', 'model.started': 'Tour du modèle', 'model.completed': 'Réponse du modèle',
   'tool.started': 'Appel outil', 'tool.completed': 'Retour outil', 'usage.reported': 'Tokens rapportés',
   'validation.completed': 'Vérification indépendante', 'git.report': 'Rapport Git local',

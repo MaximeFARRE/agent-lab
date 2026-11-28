@@ -45,6 +45,8 @@ export interface RunSummary {
   startedAt: string;
   finishedAt: string | null;
   error: string | null;
+  totalTokens?: number | null;
+  attemptCount?: number;
 }
 
 export interface Run extends RunSummary {
@@ -57,6 +59,8 @@ export interface Run extends RunSummary {
   usage: Usage | null;
   agentObserved: boolean;
   attemptCount: number;
+  hardware: { samples: number; coveredSeconds: number; systemEnergyJoules: number | null };
+  timing: { samples: number; latencySamples: number; speedSamples: number; firstTokenLatencyMs: number | null; tokensPerSecond: number | null };
   verdict: Record<string, unknown> | null;
   diff: string | null;
   report: Record<string, unknown> | null;
@@ -79,4 +83,17 @@ export interface RunEvent {
 
 export function isActive(status: RunStatus) {
   return status === 'running' || status === 'cancelling';
+}
+
+export interface HardwareSample {
+  timestamp: string;
+  cpuPercent: number | null;
+  gpuPercent: number | null;
+  memoryUsedBytes: number | null;
+  memoryTotalBytes: number | null;
+  memoryPressurePercent: number | null;
+  cpuTemperatureC: number | null;
+  gpuTemperatureC: number | null;
+  systemPowerW: number | null;
+  chipPowerW: number | null;
 }

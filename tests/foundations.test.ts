@@ -127,6 +127,45 @@ describe('registre synthétique', () => {
 });
 
 describe('migration et projection', () => {
+  it('déduplique les échantillons et intègre seulement les intervalles observés', () => {
+    const id = createRun();
+    const sample = { timestamp: '2026-01-01T00:00:00.000Z', cpuPercent: null, gpuPercent: null,
+      memoryUsedBytes: null, memoryTotalBytes: null, memoryPressurePercent: null, cpuTemperatureC: null,
+      gpuTemperatureC: null, systemPowerW: 10, chipPowerW: null };
+    store.hardwareSample(sample);
+    store.hardwareSample(sample);
+    store.hardwareSample({ ...sample, timestamp: '2026-01-01T00:00:05.000Z', systemPowerW: 20 });
+    store.hardwareSample({ ...sample, timestamp: '2026-01-01T00:00:25.000Z' });
+    expect(store.get(id)?.hardware).toEqual({ samples: 3, coveredSeconds: 5, systemEnergyJoules: 100 });
+    store.finish(id, 'succeeded');
+    store.hardwareSample({ ...sample, timestamp: '2026-01-01T00:00:30.000Z' });
+    expect(store.get(id)?.hardware.samples).toBe(3);
+  });
+
+  it('borne à 40 les échantillons matériels conservés par exécution', () => {
+    const id = createRun();
+    for (let index = 0; index < 45; index++) store.hardwareSample({ timestamp: new Date(1700000000000 + index * 5000).toISOString(),
+      cpuPercent: null, gpuPercent: null, memoryUsedBytes: null, memoryTotalBytes: null, memoryPressurePercent: null,
+      cpuTemperatureC: null, gpuTemperatureC: null, systemPowerW: null, chipPowerW: null });
+    expect(store.get(id)?.hardware.samples).toBe(40);
+  });
+
+  it('borne la projection statistique à 500 exécutions', () => {
+    for (let index = 0; index < 501; index++) {
+      const id = createRun();
+      store.finish(id, 'succeeded');
+    }
+    expect(store.analytics()).toHaveLength(500);
+  });
+
+  it('corrige la projection des anciens runs Git dont le modèle était étiqueté à tort', () => {
+    const git = readLibrary(root).workflows.find((item) => item.id === 'git-guardian')!;
+    const id = randomUUID();
+    store.create({ id, workflow: git, agentInstructions: 'fixture', revision: null,
+      fingerprint: 'fixture', model: 'qwen3.5:4b', harness: 'Pi RPC' });
+    expect(store.get(id)).toMatchObject({ model: 'Non utilisé', harness: 'Git déterministe' });
+    expect(store.analytics()[0]).toMatchObject({ model: 'Non utilisé', harness: 'Git déterministe' });
+  });
   it('migre une base V0.1 et conserve ses événements et tentatives', () => {
     const path = join(directory, 'v1.sqlite');
     const old = new DatabaseSync(path);
@@ -163,6 +202,9 @@ describe('migration et projection', () => {
   });
   it('déduplique un événement Pi et agrège les réponses achevées sans recalculer le total natif', () => {
     const id = createRun();
+    expect(store.get(id)?.attemptCount).toBe(0);
+    store.piEvent(id, 1, 'agent.started');
+    expect(store.get(id)?.attemptCount).toBe(1);
     const [done, usage] = normalizePi({ type: 'message_end', message: {
       role: 'assistant', stopReason: 'stop', content: [{ type: 'thinking', thinking: 'private' }, { type: 'text', text: 'result' }],
       usage: { input: 7, output: 2, cacheRead: 3, totalTokens: 12 },
@@ -176,6 +218,15 @@ describe('migration et projection', () => {
     expect(normalizePi({ type: 'message_update', usage: { input: 123 } })).toEqual([]);
     expect(normalizePi({ type: 'message_end', message: { role: 'assistant', usage: { totalTokens: 0 } } }))
       .toHaveLength(1);
+  });
+
+  it('agrège les vitesses pondérées sans convertir une mesure absente en zéro', () => {
+    const id = createRun();
+    expect(store.get(id)?.timing.firstTokenLatencyMs).toBeNull();
+    store.piEvent(id, 1, 'model.timing', { firstTokenLatencyMs: 100, generationMs: 1000, outputTokens: 10, tokensPerSecond: 10 });
+    store.piEvent(id, 2, 'model.timing', { firstTokenLatencyMs: 300, generationMs: 3000, outputTokens: 60, tokensPerSecond: 20 });
+    store.piEvent(id, 3, 'model.timing', { firstTokenLatencyMs: null, generationMs: null, outputTokens: null, tokensPerSecond: null });
+    expect(store.get(id)?.timing).toEqual({ samples: 3, latencySamples: 2, speedSamples: 2, firstTokenLatencyMs: 200, tokensPerSecond: 17.5 });
   });
 
   it('réconcilie un arrêt inachevé après réouverture et empêche les exécutions concurrentes', () => {

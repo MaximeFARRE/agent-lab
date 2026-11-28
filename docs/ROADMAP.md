@@ -51,10 +51,12 @@
 
 ## V0.3 — Observabilité et statistiques
 
-- [ ] Brancher macmon et ccusage selon les résultats de P0 ; rapprocher les traces natives sans double comptage, distinguer cumul/delta et cache.
-- [ ] Compléter History, Analytics et System : filtres par modèle/harness/agent/workflow, tokens, durée, réussite, erreurs, ressources matérielles et données manquantes.
-- [ ] Mesurer les tokens par tâche réussie (échecs inclus), latence et énergie locale si disponible. Distinguer coûts réels/estimés et quotas observables.
-- [ ] Vérifier pagination, rétention, reprise, échantillonnage matériel et charge du dashboard.
+- [ ] macmon et ccusage sont branchés localement ; le rapport ccusage Claude reste séparé des runs Pi, sans addition, car le rapprochement individuel entre sources n’est pas établi.
+- [x] History, Analytics et System : filtres par modèle, moteur, agent, skill et workflow, tokens, durée, réussite, ressources matérielles et données manquantes.
+- [x] Tokens par réussite incluant les échecs, latence et vitesse observées, estimation partielle d’énergie système ; les coûts ccusage sont identifiés comme estimations et les interventions non observables restent inconnues.
+- [x] Pagination des événements, reprise SSE, borne de 40 échantillons par run et projection des 500 derniers runs vérifiées par tests ; projection de 500 runs synthétiques mesurée à 78,4 ms sur la machine de développement.
+
+**Vérification synthétique du 28 novembre 2026 :** une exécution Pi a produit 6 197 tokens d’entrée et 409 de sortie, soit 6 606 au total, identiques à la somme des quatre réponses brutes. Onze échantillons couvrent 50,001 secondes ; l’intégration de puissance donne 1 701 J pour la machine entière sur ces seuls intervalles. Une fixture ccusage avec doublon a été vérifiée hors réseau ; elle n’a pas été rapprochée d’une session Pi. L’interface a été contrôlée dans Chromium et les deux captures sont locales. Sur un essai au repos de 15 secondes, macmon sous sandbox a accumulé environ 0,01 seconde CPU et utilisé 16,8 Mio de mémoire résidente ; la résolution de `ps` et la courte durée limitent la précision. Trois requêtes System non mises en cache ont pris environ 45 à 55 ms chacune.
 
 **Gate :** statistiques rapprochées de données sources sur des fixtures et exécutions réelles ; rejouer une trace ne change pas les totaux. Les unités, champs absents et limites d’attribution matérielle sont explicites. Aucune télémétrie externe.
 

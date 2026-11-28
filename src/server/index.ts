@@ -7,6 +7,7 @@ import { serveStatic } from '@hono/node-server/serve-static';
 import { Store } from '../db/store.ts';
 import { Execution, localDirectory } from '../features/execution/execution.ts';
 import { createApp } from './app.ts';
+import { MacMonitor } from '../integrations/macmon.ts';
 
 if (process.platform !== 'darwin' || !existsSync('/usr/bin/sandbox-exec')) {
   throw new Error('La V0.1 synthétique requiert macOS et sandbox-exec.');
@@ -37,7 +38,9 @@ server.listen(4173, '127.0.0.1', () => {
     const store = new Store(database);
     store.reconcile();
     const execution = new Execution(root, store);
-    const app = createApp(root, store, execution, shutdown.signal);
+    const monitor = new MacMonitor(root, (sample) => store.hardwareSample(sample));
+    monitor.start();
+    const app = createApp(root, store, execution, shutdown.signal, monitor);
     const dist = join(root, 'dist');
     app.get('/assets/*', serveStatic({ root: dist }));
     app.get('/', serveStatic({ path: join(dist, 'index.html') }));
@@ -51,6 +54,7 @@ server.listen(4173, '127.0.0.1', () => {
     const stop = async () => {
       if (shutdown.signal.aborted) return;
       shutdown.abort();
+      monitor.close();
       server.close();
       server.closeAllConnections();
       await execution.close();

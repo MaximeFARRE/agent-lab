@@ -1,6 +1,6 @@
 # Agent Lab
 
-Laboratoire personnel d’agents autonomes, local et piloté par fichiers. La V0.2 permet d’auditer un dépôt Git synthétique sans LLM ou de corriger une documentation synthétique avec Pi RPC et Ollama, de suivre et arrêter les exécutions et de retrouver leurs traces après redémarrage.
+Laboratoire personnel d’agents autonomes, local et piloté par fichiers. La V0.3 ajoute des statistiques et un suivi matériel aux workflows synthétiques Git et documentation, sans ouvrir l’accès aux projets réels.
 
 Les projets réels et la planification nocturne restent verrouillés. Voir les [résultats d’isolation P0](docs/AUDIT.md#8-isolation-et-gates--26-novembre-2026) et les [vérifications V0.1](docs/ROADMAP.md#v01--fondations-et-première-tranche-verticale).
 
@@ -11,6 +11,7 @@ Prérequis pour le scénario testé sur macOS :
 - Node.js 24.15+ ou 26, installé à un emplacement lisible par `sandbox-exec`, par exemple via Homebrew. Vérification locale sur Node 26.0.0.
 - Python 3 à `/usr/bin/python3` et `/usr/bin/sandbox-exec`.
 - Ollama dans le `PATH` et le modèle local `qwen3.5:4b` déjà présent dans le magasin Ollama du compte (`~/.ollama/models`).
+- Pour le suivi matériel : macmon dans le `PATH` ou le binaire P0 local sous `.local/p0-macmon/macmon/0.12.1/bin/macmon`. Sans lui, les mesures sont indisponibles. `AGENT_LAB_MACMON=off npm start` désactive la collecte.
 
 Depuis la racine du dépôt, installer les dépendances et compiler l’interface :
 
@@ -44,6 +45,14 @@ Les agents sont des fichiers Markdown dans `agents/`. Un workflow peut sélectio
 SQLite conserve l’historique et les événements dans `data/agent-lab.sqlite`. Les fichiers de travail, traces JSONL et diagnostics restent dans `data/runs/<id>/`, hors Git. Le répertoire temporaire d’une nouvelle exécution est supprimé à sa fin normale, après annulation ou erreur ; un arrêt brutal du superviseur peut le laisser sur disque. Les anciens répertoires ne sont pas modifiés. Pour sauvegarder ces données, arrêter Agent Lab puis copier le dossier `data/`.
 
 La politique conserve l’historique et les résultats sans limite automatique. Les traces brutes des exécutions terminées depuis plus de 30 jours sont éligibles à un nettoyage volontaire : `npm run traces:preview` affiche le nombre et la taille, puis `node scripts/prune-traces.mjs --apply` supprime uniquement ces traces et diagnostics. SQLite et les résultats restent conservés. Aucune suppression des anciennes données n’est faite automatiquement.
+
+## Mesures et statistiques
+
+macmon échantillonne la machine toutes les cinq secondes dans un processus privé d’accès réseau. Les pourcentages CPU et GPU sont les ratios macmon pondérés par fréquence, pas nécessairement les taux d’activité bruts. Au repos, seule la dernière mesure reste en mémoire ; pendant un run, jusqu’à 40 échantillons sont conservés dans ses événements SQLite. L’énergie affichée intègre la puissance système sur les intervalles observés de 7,5 secondes maximum : elle couvre seulement ces intervalles et ne représente pas la consommation de l’agent. Les processus Pi et d’inférence sont affichés lorsqu’ils peuvent être identifiés ; ils ne sont pas suivis historiquement.
+
+Analytics analyse au plus les 500 dernières exécutions, avec filtres par workflow, agent, modèle, moteur et skill. Le taux utilise les exécutions terminées ; le temps par réussite inclut le temps des échecs, annulations et interruptions. Le ratio de tokens inclut les échecs et tentatives, mais reste indisponible si les mesures manquent, si plusieurs modèles sont mélangés ou si des runs déterministes sont inclus. Les arrêts demandés sont observés ; les autres interventions humaines ne sont pas quantifiées. Les durées de premier delta et vitesses affichées dans Live sont observées par Pi, avec les délais de transport, et non des mesures internes garanties par Ollama.
+
+L’historique ccusage est distinct des runs Agent Lab et n’est jamais additionné à leurs tokens. Pour l’utiliser, placer explicitement un historique Claude compatible dans `data/ccusage/projects/`, disposer de ccusage dans le `PATH` (ou de l’installation P0 locale), puis cliquer sur **Lire l’historique local** dans Analytics. L’appel est hors ligne et interdit le réseau au niveau du processus. Les totaux ccusage peuvent ignorer des champs absents ; les zéros sont donc présentés comme indisponibles et les coûts éventuels comme des estimations, jamais comme des factures.
 
 ## Contrôles
 

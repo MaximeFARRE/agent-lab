@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import type { Run, RunEvent, RunStatus, RunSummary, StepId, StepStatus, Usage, Workflow } from '../shared/contracts.ts';
+import type { HardwareSample } from '../shared/contracts.ts';
 
 const columns = `id, workflow_id AS workflowId, title, status,
   started_at AS startedAt, finished_at AS finishedAt, error`;
@@ -70,6 +71,44 @@ export class Store {
     }, new Date().toISOString());
   }
 
+  hardwareSample(sample: HardwareSample) {
+    const current = this.db.prepare("SELECT id FROM runs WHERE status IN ('running','cancelling') LIMIT 1").get() as { id: string } | undefined;
+    if (!current) return;
+    const count = this.db.prepare("SELECT COUNT(*) AS count FROM events WHERE run_id = ? AND type = 'hardware.sample'")
+      .get(current.id) as { count: number };
+    if (count.count >= 40) return;
+    this.append({ eventId: `${current.id}:hardware:${sample.timestamp}`, runId: current.id, stepId: null,
+      attemptId: null, source: 'lab', sourceSequence: null, type: 'hardware.sample', payload: { ...sample } }, sample.timestamp);
+  }
+
+  private hardware(id: string) {
+    const events = this.db.prepare("SELECT payload FROM events WHERE run_id = ? AND type = 'hardware.sample' ORDER BY sequence LIMIT 40")
+      .all(id) as { payload: string }[];
+    const samples = events.map((event) => JSON.parse(event.payload) as HardwareSample);
+    let joules = 0, coveredSeconds = 0;
+    for (let i = 1; i < samples.length; i++) {
+      const seconds = (Date.parse(samples[i].timestamp) - Date.parse(samples[i - 1].timestamp)) / 1000;
+      const power = samples[i].systemPowerW;
+      if (seconds > 0 && seconds <= 7.5 && power !== null && Number.isFinite(power) && power >= 0) {
+        joules += seconds * power;
+        coveredSeconds += seconds;
+      }
+    }
+    return { samples: samples.length, coveredSeconds, systemEnergyJoules: coveredSeconds ? joules : null };
+  }
+
+  private timing(id: string) {
+    const row = this.db.prepare(`SELECT COUNT(*) AS samples,
+      AVG(json_extract(payload, '$.firstTokenLatencyMs')) AS firstTokenLatencyMs,
+      COUNT(json_extract(payload, '$.firstTokenLatencyMs')) AS latencySamples,
+      COUNT(json_extract(payload, '$.tokensPerSecond')) AS speedSamples,
+      SUM(CASE WHEN json_extract(payload, '$.tokensPerSecond') IS NOT NULL THEN json_extract(payload, '$.outputTokens') END) AS outputTokens,
+      SUM(CASE WHEN json_extract(payload, '$.tokensPerSecond') IS NOT NULL THEN json_extract(payload, '$.generationMs') END) AS generationMs
+      FROM events WHERE run_id = ? AND type = 'model.timing'`).get(id) as { samples: number; firstTokenLatencyMs: number | null; latencySamples: number; speedSamples: number; outputTokens: number | null; generationMs: number | null };
+    return { samples: row.samples, latencySamples: row.latencySamples, speedSamples: row.speedSamples, firstTokenLatencyMs: row.firstTokenLatencyMs,
+      tokensPerSecond: row.outputTokens !== null && row.generationMs ? row.outputTokens * 1000 / row.generationMs : null };
+  }
+
   create(run: NewRun) {
     const now = new Date().toISOString();
     return this.transaction(() => {
@@ -133,8 +172,21 @@ export class Store {
   }
 
   list(limit = 30, offset = 0): RunSummary[] {
-    return this.db.prepare(`SELECT ${columns} FROM runs ORDER BY started_at DESC, id DESC LIMIT ? OFFSET ?`)
+    const rows = this.db.prepare(`SELECT ${columns} FROM runs ORDER BY started_at DESC, id DESC LIMIT ? OFFSET ?`)
       .all(limit, offset) as unknown as RunSummary[];
+    const count = this.db.prepare("SELECT COUNT(DISTINCT attempt_id) AS count FROM events WHERE run_id = ? AND type = 'agent.started'");
+    return rows.map((row) => ({ ...row, totalTokens: this.usage(row.id)?.totalTokens ?? null,
+      attemptCount: (count.get(row.id) as { count: number }).count }));
+  }
+
+  analytics() {
+    return this.list(500).map(({ id }) => this.get(id)).filter((run): run is Run => run !== undefined)
+      .map((run) => {
+        return { id: run.id, workflowId: run.workflowId, title: run.title, agent: run.workflow.agent,
+          skills: run.workflow.skills ?? [], model: run.model, harness: run.harness, status: run.status,
+          startedAt: run.startedAt, finishedAt: run.finishedAt, usage: run.usage, attemptCount: run.attemptCount,
+          hardware: run.hardware, stopRequested: this.db.prepare("SELECT 1 FROM events WHERE run_id = ? AND type = 'run.cancelling' LIMIT 1").get(run.id) !== undefined };
+      });
   }
 
   get(id: string): Run | undefined {
@@ -143,6 +195,8 @@ export class Store {
     if (!row) return;
     const { definition, ...summary } = row;
     const workflow: Workflow = JSON.parse(definition);
+    const deterministicGit = workflow.steps.some((step) => step.kind === 'git') &&
+      !workflow.steps.some((step) => step.kind === 'pi');
     const steps = this.db.prepare('SELECT id, status, started_at AS startedAt, finished_at AS finishedAt FROM steps WHERE run_id = ?')
       .all(id) as unknown as Pick<Run['steps'][number], 'id' | 'status' | 'startedAt' | 'finishedAt'>[];
     const lastPayload = (type: string) => {
@@ -155,8 +209,10 @@ export class Store {
     const diff = validation && 'diff' in validation
       ? typeof validation.diff === 'string' ? validation.diff : null
       : diffRow ? JSON.parse(diffRow.payload).diff as string : null;
-    const attemptCount = (this.db.prepare('SELECT COUNT(*) AS count FROM attempts WHERE run_id = ?').get(id) as { count: number }).count;
-    return { ...summary, workflow, attemptCount, verdict: validation, report: lastPayload('git.report'), diff, steps: workflow.steps.map((step) => ({
+    const attemptCount = (this.db.prepare("SELECT COUNT(DISTINCT attempt_id) AS count FROM events WHERE run_id = ? AND type = 'agent.started'").get(id) as { count: number }).count;
+    return { ...summary, model: deterministicGit ? 'Non utilisé' : summary.model,
+      harness: deterministicGit ? 'Git déterministe' : summary.harness,
+      workflow, attemptCount, hardware: this.hardware(id), timing: this.timing(id), verdict: validation, report: lastPayload('git.report'), diff, steps: workflow.steps.map((step) => ({
       ...steps.find((item) => item.id === step.id)!, ...step,
     })), usage: this.usage(id), agentObserved: this.db.prepare(
       "SELECT 1 FROM events WHERE run_id = ? AND type = 'agent.started' LIMIT 1",

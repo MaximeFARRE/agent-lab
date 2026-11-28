@@ -66,6 +66,11 @@ export async function runPi({ root, directory, instructions, attempt = 1, skillN
         let sequence = 0;
         let received = 0;
         let stderrBytes = 0;
+        let turnStart: number | undefined;
+        let firstDelta: number | undefined;
+        let chunkNumber = 0;
+        let turnStartChunk: number | undefined;
+        let firstDeltaChunk: number | undefined;
 
         function signalGroup(kind: NodeJS.Signals) {
           if (!child.pid || child.exitCode !== null || child.signalCode !== null) return;
@@ -116,6 +121,7 @@ export async function runPi({ root, directory, instructions, attempt = 1, skillN
         child.stdout.setEncoding('utf8');
         child.stdout.on('data', (chunk: string) => {
           if (failure) return;
+          chunkNumber++;
           try {
             received += Buffer.byteLength(chunk);
             if (received > budget) throw new Error('La trace Pi dépasse 8 Mio.');
@@ -125,7 +131,23 @@ export async function runPi({ root, directory, instructions, attempt = 1, skillN
               appendFileSync(raw, line + '\n');
               sequence++;
               const native = record(JSON.parse(line));
+              if (native.type === 'turn_start') { turnStart = performance.now(); turnStartChunk = chunkNumber; firstDelta = undefined; firstDeltaChunk = undefined; }
+              if (native.type === 'message_update' && firstDelta === undefined && turnStart !== undefined &&
+                ['text_delta', 'thinking_delta', 'toolcall_delta'].includes(String(record(native.assistantMessageEvent).type))) {
+                firstDelta = performance.now();
+                firstDeltaChunk = chunkNumber;
+              }
               for (const projected of normalizePi(native)) event(sequence, projected.type, projected.payload);
+              if (native.type === 'message_end' && record(native.message).role === 'assistant' && turnStart !== undefined) {
+                const end = performance.now();
+                const rawOutput = record(record(native.message).usage).output;
+                const outputTokens = typeof rawOutput === 'number' && Number.isSafeInteger(rawOutput) && rawOutput > 0 ? rawOutput : null;
+                const generationMs = firstDelta === undefined || firstDeltaChunk === chunkNumber ? null : end - firstDelta;
+                const latency = firstDelta === undefined || turnStartChunk === firstDeltaChunk ? null : firstDelta - turnStart;
+                event(sequence, 'model.timing', { firstTokenLatencyMs: latency,
+                  generationMs, outputTokens, tokensPerSecond: generationMs && outputTokens ? outputTokens * 1000 / generationMs : null });
+                turnStart = undefined; firstDelta = undefined;
+              }
               if (native.type === 'response' && native.id === 'skills') {
                 const commands = record(native.data).commands;
                 if (native.success !== true || !Array.isArray(commands)) throw new Error('Inventaire des skills Pi indisponible.');
