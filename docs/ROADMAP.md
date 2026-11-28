@@ -60,33 +60,32 @@
 
 **Gate :** statistiques rapprochées de données sources sur des fixtures et exécutions réelles ; rejouer une trace ne change pas les totaux. Les unités, champs absents et limites d’attribution matérielle sont explicites. Aucune télémétrie externe.
 
-## V0.4 — Routage intelligent
+## V0.4 — Registre, permissions et isolation
 
-- [ ] Constituer les premiers cas de référence figés et évaluateurs indépendants selon [RESEARCH.md](RESEARCH.md).
-- [ ] Comparer les configurations fixes : script, petit modèle local, harness minimal et Pi, puis variantes de skills et de vérification.
-- [ ] Introduire une cascade simple avec budget partagé, contraintes matérielles, timeout et escalade autorisée uniquement.
-- [ ] Exploiter l’historique par famille de tâche lorsque les données le permettent ; conserver la règle fixe comme référence.
+- [x] Enregistrer localement les chemins, remotes GitHub déclarés et permissions par projet ; simulation sans accès au dépôt ni réseau.
+- [ ] Vérifier identité canonique, remote effective et changements de configuration avant toute opération ; définir révocation et concurrence du registre.
+- [ ] Réutiliser une isolation existante, la tester de bout en bout avec Pi et des dépôts synthétiques, y compris secrets, réseau, descendants, annulation et crash. Un worktree seul ne suffit pas.
+- [ ] Présenter les preuves et proposer un dépôt pilote ; aucune opération réelle avant autorisation explicite de l'utilisateur.
 
-**Gate :** bénéfice mesuré sur tâches indépendantes à qualité requise comparable, en incluant échecs et vérifications. Si aucun bénéfice, conserver la règle la plus simple et documenter le résultat négatif. Pas de routeur ML prématuré.
+## V0.5 — Git Guardian opérationnel
 
-## V0.5 — Équipes d’agents
+- [ ] Détecter les changements destinés au versionnement, proposer des commits cohérents et vérifier les secrets ; contrôles et opérations Git déterministes, modèle local facultatif.
+- [ ] Simulation, validation des permissions, gestion non destructive des divergences et push autorisé uniquement. Aucun push forcé ni publication de secrets.
 
-- [ ] Composer des agents spécialisés par workflows, dépendances et délégation explicite ; pas de structure d’entreprise maison.
-- [ ] Tester les tâches parallélisables et la concurrence sous contraintes matérielles ; une inférence locale simultanée par défaut jusqu’à mesure contraire.
-- [ ] Visualiser les relations réellement observées, les budgets partagés et les tentatives.
-- [ ] Comparer à agent unique à budget global comparable.
+## V0.6 — Documentation Agent
 
-**Gate :** bénéfice reproductible sur au moins une famille de tâches, sans régression de sécurité ni instabilité matérielle. Sinon, conserver les workflows séquentiels et reporter l’extension.
+- [ ] Proposer et vérifier les mises à jour du README uniquement, avec diff isolé et permissions explicites ; tester sur fixtures puis pilote autorisé.
 
-## V1.0 — Research Lab
+## V0.7 — Automatisation et maintenance nocturne
 
-- [ ] Réutiliser le moteur existant pour une boucle AutoResearch : hypothèse, expérience isolée, score, sélection et journal des échecs.
-- [ ] Versionner skills, configurations et évaluateurs ; protéger les critères et les jeux de test final contre les agents d’optimisation.
-- [ ] Automatiser les campagnes bornées, conserver les preuves, comparer baseline et candidat sur validation indépendante ; permettre le rollback.
-- [ ] Tester GEPA ou Promptfoo seulement si leur apport justifie leur intégration ; RAG uniquement si besoin démontré.
-- [ ] Afficher les résultats dans Research, exporter un rapport local reproductible avec limites, effectifs et coût total des expériences.
+- [ ] Planification unique, limites, non-chevauchement, arrêt et reprise ; activation après validation des gates et autorisation.
 
-**Gate :** amélioration démontrée sur des cas indépendants, à critères fixés avant l’expérience ; résultats négatifs conservés, coût d’optimisation rapporté. Une première campagne exploratoire ne prouve pas une supériorité générale.
+## V0.8+ — Routage, multi-agent et recherche
+
+- [ ] Comparer les configurations et le routage à une référence simple sur des tâches indépendantes et à budget comparable.
+- [ ] Évaluer la délégation et les campagnes de recherche bornées avec évaluateurs indépendants et protections des jeux de test.
+
+Le rapprochement ccusage reste facultatif : les sources restent séparées jusqu'à preuve fiable et ne bloquent pas ces étapes.
 
 ## Règles de progression et définition de terminé
 

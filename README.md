@@ -46,6 +46,18 @@ SQLite conserve l’historique et les événements dans `data/agent-lab.sqlite`.
 
 La politique conserve l’historique et les résultats sans limite automatique. Les traces brutes des exécutions terminées depuis plus de 30 jours sont éligibles à un nettoyage volontaire : `npm run traces:preview` affiche le nombre et la taille, puis `node scripts/prune-traces.mjs --apply` supprime uniquement ces traces et diagnostics. SQLite et les résultats restent conservés. Aucune suppression des anciennes données n’est faite automatiquement.
 
+## Registre de projets (V0.4 en cours)
+
+Le registre local `data/projects.json`, exclu de Git, conserve des déclarations et non des autorisations effectives. Il ne vérifie ni l'existence du chemin ni la configuration Git. Aucun workflow ne l'utilise encore pour accéder à un projet. Exemple avec un chemin synthétique :
+
+```sh
+printf '%s' '{"id":"fixture","path":"/tmp/fixture","github":"https://github.com/example/fixture.git","permissions":{"read":true,"isolatedWrite":true,"commit":false,"push":false}}' | node scripts/projects.ts save
+node scripts/projects.ts list
+node scripts/projects.ts simulate fixture
+```
+
+`save` remplace la déclaration de même identifiant. Utiliser une URL HTTPS GitHub sans identifiants. La simulation ne lit pas le dépôt, ne contacte aucun remote et n'exécute aucune opération Git. Les permissions déclarées ne débloquent aucune opération : l'isolation complète et le pilote restent à valider. Les workflows existants demeurent limités aux fixtures synthétiques.
+
 ## Mesures et statistiques
 
 macmon échantillonne la machine toutes les cinq secondes dans un processus privé d’accès réseau. Les pourcentages CPU et GPU sont les ratios macmon pondérés par fréquence, pas nécessairement les taux d’activité bruts. Au repos, seule la dernière mesure reste en mémoire ; pendant un run, jusqu’à 40 échantillons sont conservés dans ses événements SQLite. L’énergie affichée intègre la puissance système sur les intervalles observés de 7,5 secondes maximum : elle couvre seulement ces intervalles et ne représente pas la consommation de l’agent. Les processus Pi et d’inférence sont affichés lorsqu’ils peuvent être identifiés ; ils ne sont pas suivis historiquement.

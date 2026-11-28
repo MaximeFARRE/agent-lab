@@ -1,0 +1,22 @@
+import { mkdtempSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { expect, it } from 'vitest';
+import { readProjects, saveProject, simulateProject } from '../src/features/projects/registry.ts';
+
+it('enregistre les permissions et simule sans accéder au dépôt ni au réseau', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agent-lab-projects-'));
+  const file = join(dir, 'registry.json');
+  const project = { id: 'fixture', path: '/synthetic/absent', github: 'https://github.com/example/fixture.git',
+    permissions: { read: true, isolatedWrite: true, commit: false, push: false } };
+  try {
+    saveProject(file, project);
+    expect(readProjects(file)).toEqual([project]);
+    expect(statSync(file).mode & 0o777).toBe(0o600);
+    expect(simulateProject(readProjects(file)[0])).toMatchObject({ operationsExecuted: false, repositoryInspected: false });
+    expect(() => saveProject(file, { ...project, id: 'other' })).toThrow();
+    expect(() => saveProject(file, { ...project, github: 'https://token@github.com/a/b' })).toThrow();
+    expect(() => saveProject(file, { ...project, permissions: { ...project.permissions, push: true } })).toThrow();
+    expect(readProjects(file)).toEqual([project]);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
