@@ -1,4 +1,4 @@
-import { chmodSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, closeSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, normalize } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
@@ -24,20 +24,35 @@ export function readProjects(file: string): Project[] {
   }
 }
 
-export function saveProject(file: string, input: unknown): Project {
-  const project = projectSchema.parse(input);
-  const projects = readProjects(file);
-  const next = registrySchema.parse({ version: 1, projects: [...projects.filter(p => p.id !== project.id), project] });
+function updateProjects(file: string, update: (projects: Project[]) => Project[]): void {
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
+  const lock = `${file}.lock`;
+  // An existing lock fails closed; it is never automatically removed after a crash.
+  const fd = openSync(lock, 'wx', 0o600);
   const temp = `${file}.${randomUUID()}.tmp`;
   try {
+    const next = registrySchema.parse({ version: 1, projects: update(readProjects(file)) });
     writeFileSync(temp, `${JSON.stringify(next, null, 2)}\n`, { mode: 0o600, flag: 'wx' });
     renameSync(temp, file);
     chmodSync(file, 0o600);
   } finally {
     rmSync(temp, { force: true });
+    closeSync(fd);
+    rmSync(lock, { force: true });
   }
+}
+
+export function saveProject(file: string, input: unknown): Project {
+  const project = projectSchema.parse(input);
+  updateProjects(file, projects => [...projects.filter(p => p.id !== project.id), project]);
   return project;
+}
+
+export function removeProject(file: string, id: string): void {
+  updateProjects(file, projects => {
+    if (!projects.some(p => p.id === id)) throw new Error('Projet inconnu');
+    return projects.filter(p => p.id !== id);
+  });
 }
 
 /** Simulation deliberately does not inspect the repository or contact the remote. */

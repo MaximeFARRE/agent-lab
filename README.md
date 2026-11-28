@@ -54,9 +54,10 @@ Le registre local `data/projects.json`, exclu de Git, conserve des déclarations
 printf '%s' '{"id":"fixture","path":"/tmp/fixture","github":"https://github.com/example/fixture.git","permissions":{"read":true,"isolatedWrite":true,"commit":false,"push":false}}' | node scripts/projects.ts save
 node scripts/projects.ts list
 node scripts/projects.ts simulate fixture
+node scripts/projects.ts remove fixture
 ```
 
-`save` remplace la déclaration de même identifiant. Utiliser une URL HTTPS GitHub sans identifiants. La simulation ne lit pas le dépôt, ne contacte aucun remote et n'exécute aucune opération Git. Les permissions déclarées ne débloquent aucune opération : l'isolation complète et le pilote restent à valider. Les workflows existants demeurent limités aux fixtures synthétiques.
+`save` remplace la déclaration de même identifiant ; `remove` la révoque. Les mises à jour utilisent un verrou local : après un arrêt brutal, vérifier qu’aucune autre commande ne tourne avant de supprimer manuellement `data/projects.json.lock`. Utiliser une URL HTTPS GitHub sans identifiants. La simulation ne lit pas le dépôt, ne contacte aucun remote et n'exécute aucune opération Git. Les permissions déclarées ne débloquent aucune opération : l'isolation complète et le pilote restent à valider. Les workflows existants demeurent limités aux fixtures synthétiques.
 
 ## Mesures et statistiques
 
@@ -75,6 +76,7 @@ npm test
 npm run build
 npm run test:ui
 python3 scripts/p0/check-sandbox.py
+python3 scripts/p0/check-git-isolation.py
 ```
 
 Les commandes ci-dessus contrôlent les types, les fonctions et API de la tranche, le bundle et la politique Seatbelt. Le test Playwright utilise des réponses synthétiques simulées et nécessite Chromium installé localement ; les essais réels du workflow documentaire nécessitent aussi Ollama et le modèle local.

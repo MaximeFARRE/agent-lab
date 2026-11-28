@@ -63,8 +63,8 @@
 ## V0.4 — Registre, permissions et isolation
 
 - [x] Enregistrer localement les chemins, remotes GitHub déclarés et permissions par projet ; simulation sans accès au dépôt ni réseau.
-- [ ] Vérifier identité canonique, remote effective et changements de configuration avant toute opération ; définir révocation et concurrence du registre.
-- [ ] Réutiliser une isolation existante, la tester de bout en bout avec Pi et des dépôts synthétiques, y compris secrets, réseau, descendants, annulation et crash. Un worktree seul ne suffit pas.
+- [ ] Vérifier identité canonique, remote effective et changements de configuration avant toute opération. La révocation et le verrou d’écriture du registre sont disponibles.
+- [ ] Réutiliser une isolation existante et la tester de bout en bout avec Pi, y compris secrets, réseau, descendants, annulation et crash. Une copie indépendante d’un dépôt synthétique sous le profil Seatbelt P0 a permis une modification locale et refusé les écritures dans l’original et via un lien, la lecture d’un secret extérieur et le réseau externe ; ce profil n’isole pas toutes les lectures et reste réservé aux fixtures. Un worktree seul ne suffit pas.
 - [ ] Présenter les preuves et proposer un dépôt pilote ; aucune opération réelle avant autorisation explicite de l'utilisateur.
 
 ## V0.5 — Git Guardian opérationnel

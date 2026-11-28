@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { readProjects, saveProject, simulateProject } from '../src/features/projects/registry.ts';
+import { readProjects, removeProject, saveProject, simulateProject } from '../src/features/projects/registry.ts';
 
 const file = resolve('data/projects.json');
 const [command, id] = process.argv.slice(2);
@@ -10,11 +10,14 @@ try {
     console.log(JSON.stringify(saveProject(file, project), null, 2));
   } else if (command === 'list' && !id) {
     console.log(JSON.stringify(readProjects(file), null, 2));
+  } else if (command === 'remove' && id) {
+    removeProject(file, id);
+    console.log(JSON.stringify({ removed: id }));
   } else if (command === 'simulate' && id) {
     const project = readProjects(file).find(p => p.id === id);
     if (!project) throw new Error('Projet inconnu');
     console.log(JSON.stringify(simulateProject(project), null, 2));
-  } else throw new Error('Usage : node scripts/projects.ts save|list|simulate [id]');
+  } else throw new Error('Usage : node scripts/projects.ts save|list|remove|simulate [id]');
 } catch (error) {
   console.error(error instanceof Error ? error.message : 'Erreur');
   process.exitCode = 1;
