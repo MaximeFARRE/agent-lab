@@ -6,7 +6,7 @@ import { z } from 'zod';
 const projectSchema = z.strictObject({
   id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/),
   path: z.string().min(1).refine(p => isAbsolute(p) && normalize(p) === p, 'Chemin absolu normalisé requis'),
-  github: z.string().regex(/^https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+(?:\.git)?$/),
+  github: z.string().regex(/^(?:https:\/\/github\.com\/|ssh:\/\/git@github\.com\/|git@github\.com:)[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/),
   permissions: z.strictObject({ read: z.boolean(), isolatedWrite: z.boolean(), commit: z.boolean(), push: z.boolean() }),
 }).refine(p => !p.permissions.isolatedWrite || p.permissions.read, 'Lecture requise pour écrire')
   .refine(p => !p.permissions.commit || p.permissions.isolatedWrite, 'Écriture isolée requise pour commiter')

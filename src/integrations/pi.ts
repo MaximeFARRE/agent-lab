@@ -1,8 +1,8 @@
 import { spawn } from 'node:child_process';
-import { appendFileSync, closeSync, openSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { appendFileSync, closeSync, mkdtempSync, openSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { normalizePi, record } from '../features/monitoring/pi-events.ts';
+import { proxyWrapper, syntheticSandbox } from './sandbox.ts';
 import type { RunEvent } from '../shared/contracts.ts';
 
 export const model = 'qwen3.5:4b';
@@ -31,16 +31,24 @@ interface PiRun {
 
 export async function runPi({ root, directory, instructions, attempt = 1, skillNames = [], signal, event }: PiRun): Promise<void> {
   signal.throwIfAborted();
+  const runtime = mkdtempSync('/private/tmp/agent-lab-srt-');
+  try {
+    await runPiInSandbox({ root, directory, instructions, attempt, skillNames, signal, event }, runtime);
+  } finally {
+    rmSync(runtime, { recursive: true, force: true });
+  }
+}
+
+async function runPiInSandbox({ root, directory, instructions, attempt = 1, skillNames = [], signal, event }: PiRun, runtime: string) {
   const cwd = join(directory, 'repo');
   const agent = join(directory, 'agent');
   const scratch = join(directory, 'tmp');
-  const dependencies = join(root, 'node_modules');
-  const params = {
-    HOME_ROOT: homedir(), REPO: cwd, AGENT: agent, PI: dependencies, TMP: scratch, MODEL_CONFIG: join(agent, 'models.json'),
-  };
-  const args = ['-f', join(root, 'scripts/p0/synthetic.sb'),
-    ...Object.entries(params).flatMap(([name, value]) => ['-D', `${name}=${value}`]),
-    process.execPath, join(dependencies, '@earendil-works/pi-coding-agent/dist/bundle/cli.js'),
+  const dependencies = realpathSync(join(root, 'node_modules'));
+  const sandboxSettings = join(directory, 'sandbox-settings.json');
+  writeFileSync(sandboxSettings, JSON.stringify(syntheticSandbox(root, directory, runtime)), { mode: 0o600 });
+  const args = [join(dependencies, '@anthropic-ai/sandbox-runtime/dist/cli.js'), '--settings', sandboxSettings,
+    '--', '/bin/sh', '-c', proxyWrapper, 'sh', process.execPath,
+    join(dependencies, '@earendil-works/pi-coding-agent/dist/bundle/cli.js'),
     '--provider', 'local', '--model', model, '--mode', 'rpc', '--no-session', '--offline',
     '--no-mcp', '--no-extensions', '--no-skills', '--no-prompt-templates', '--no-context-files',
     ...skillNames.flatMap((name) => ['--skill', join(agent, 'skills', name, 'SKILL.md')]),
@@ -52,9 +60,9 @@ export async function runPi({ root, directory, instructions, attempt = 1, skillN
     const errors = openSync(join(directory, `pi${suffix}.stderr`), 'wx', 0o600);
     try {
       await new Promise<void>((resolve, reject) => {
-        const child = spawn('/usr/bin/sandbox-exec', args, {
-          cwd, detached: true, env: { ...minimalEnv(scratch), PI_CODING_AGENT_DIR: agent,
-            PI_OFFLINE: '1', PI_SKIP_VERSION_CHECK: '1', PI_TELEMETRY: '0' },
+        const child = spawn(process.execPath, args, {
+          cwd, detached: true, env: { ...minimalEnv(scratch), TMPDIR: runtime, PI_CODING_AGENT_DIR: agent,
+            PI_OFFLINE: '1', PI_SKIP_VERSION_CHECK: '1', PI_TELEMETRY: '0', NODE_USE_ENV_PROXY: '1' },
         });
         let exitTimer: NodeJS.Timeout | undefined;
         let killTimer: NodeJS.Timeout | undefined;

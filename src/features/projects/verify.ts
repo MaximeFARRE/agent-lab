@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
+import { inspectGitStatus } from '../../integrations/git-guardian.ts';
 import type { Project } from './registry.ts';
 
 /** Read-only preflight; never a substitute for an isolation gate. */
@@ -37,4 +38,17 @@ export function verifyProject(project: Project) {
   return { id: project.id, canonicalPath: path, remote: project.github,
     configSha256: createHash('sha256').update(readFileSync(config)).digest('hex'),
     repositoryModified: false, networkContacted: false, realExecutionAllowed: false };
+}
+
+/** Explicit read-only simulation. Never executes a commit, fetch or push. */
+export async function simulateVerifiedProject(project: Project) {
+  const before = verifyProject(project);
+  const status = await inspectGitStatus(before.canonicalPath, '/dev/null', AbortSignal.timeout(5000));
+  const after = verifyProject(project);
+  if (before.canonicalPath !== after.canonicalPath || before.configSha256 !== after.configSha256) {
+    throw new Error('Le dépôt ou sa configuration a changé pendant la simulation.');
+  }
+  return { mode: 'simulation', project: project.id, permissions: project.permissions, status,
+    configSha256: after.configSha256, repositoryModified: false, networkContacted: false,
+    realExecutionAllowed: false };
 }

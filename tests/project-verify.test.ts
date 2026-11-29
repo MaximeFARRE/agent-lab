@@ -19,7 +19,8 @@ it('vérifie le dépôt synthétique, la permission et la configuration de origi
       { cwd: path, input, encoding: 'utf8' });
     command(['save'], JSON.stringify(project));
     expect(JSON.parse(command(['verify', 'fixture']))).toMatchObject({ canonicalPath: path, realExecutionAllowed: false });
-    expect(JSON.parse(command(['simulate', 'fixture'])).repositoryInspected).toBe(false);
+    expect(JSON.parse(command(['plan', 'fixture'])).repositoryInspected).toBe(false);
+    expect(JSON.parse(command(['simulate', 'fixture']))).toMatchObject({ mode: 'simulation', repositoryModified: false, networkContacted: false, status: { dirty: true } });
     command(['remove', 'fixture']);
     const verified = verifyProject(project);
     expect(verified).toMatchObject({ canonicalPath: path, remote: github, realExecutionAllowed: false });

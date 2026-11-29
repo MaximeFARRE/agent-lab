@@ -16,6 +16,9 @@ it('enregistre les permissions et simule sans accéder au dépôt ni au réseau'
     expect(simulateProject(readProjects(file)[0])).toMatchObject({ operationsExecuted: false, repositoryInspected: false });
     expect(() => saveProject(file, { ...project, id: 'other' })).toThrow();
     expect(() => saveProject(file, { ...project, github: 'https://token@github.com/a/b' })).toThrow();
+    saveProject(file, { ...project, github: 'git@github.com:example/fixture.git' });
+    expect(readProjects(file)[0].github).toBe('git@github.com:example/fixture.git');
+    saveProject(file, project);
     expect(() => saveProject(file, { ...project, permissions: { ...project.permissions, push: true } })).toThrow();
     expect(readProjects(file)).toEqual([project]);
     writeFileSync(`${file}.lock`, 'lock');

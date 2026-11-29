@@ -7,13 +7,13 @@ import type { Store } from '../../db/store.ts';
 import { endpoint, harness, model, modelsJson, runPi, settingsJson } from '../../integrations/pi.ts';
 import type { Workflow } from '../../shared/contracts.ts';
 import { evaluateDocumentation, prepareSynthetic } from '../../integrations/synthetic.ts';
-import { inspectSyntheticGit } from '../../integrations/git-guardian.ts';
+import { inspectGitStatus } from '../../integrations/git-guardian.ts';
 
 const inputs = [
   'src/integrations/fixture-tools.mjs',
   'scripts/p0/synthetic.sb', 'scripts/evaluate-p0-documentation.py', 'scripts/create-smoke-fixture.sh',
   'src/features/execution/execution.ts', 'src/features/registry/registry.ts', 'src/integrations/git-guardian.ts',
-  'src/integrations/pi.ts', 'src/integrations/greeting.ts', 'src/integrations/synthetic.ts', 'src/shared/contracts.ts', 'package-lock.json',
+  'src/integrations/pi.ts', 'src/integrations/sandbox.ts', 'src/integrations/greeting.ts', 'src/integrations/synthetic.ts', 'src/shared/contracts.ts', 'package-lock.json',
 ];
 const userStop = new Error('Arrêt demandé.');
 const shutdown = new Error('Serveur arrêté pendant l’exécution.');
@@ -141,7 +141,7 @@ export class Execution {
           this.store.labEvent(id, 'validation.completed', step.id, { passed, checks, diff });
           if (!passed) throw new Error('La vérification indépendante a échoué.');
         } else if (step.kind === 'git') {
-          const report = await inspectSyntheticGit(join(directory, 'synthetic/repo'), join(directory, 'tmp'), signal);
+          const report = await inspectGitStatus(join(directory, 'synthetic/repo'), join(directory, 'tmp'), signal);
           const passed = report.branch === 'main' && report.upstream === 'origin/main' &&
             report.ahead === 1 && report.behind === 0 && !report.dirty;
           this.store.labEvent(id, 'git.report', step.id, { ...report });

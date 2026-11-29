@@ -1,6 +1,6 @@
 # Agent Lab
 
-Laboratoire personnel d’agents autonomes, local et piloté par fichiers. La V0.3 ajoute des statistiques et un suivi matériel aux workflows synthétiques Git et documentation, sans ouvrir l’accès aux projets réels.
+Laboratoire personnel d’agents autonomes, local et piloté par fichiers. La V0.4 prépare le registre des projets, la simulation et une copie isolée, avec des workflows toujours limités aux fixtures synthétiques.
 
 Les projets réels et la planification nocturne restent verrouillés. Voir les [résultats d’isolation P0](docs/AUDIT.md#8-isolation-et-gates--26-novembre-2026) et les [vérifications V0.1](docs/ROADMAP.md#v01--fondations-et-première-tranche-verticale).
 
@@ -46,19 +46,27 @@ SQLite conserve l’historique et les événements dans `data/agent-lab.sqlite`.
 
 La politique conserve l’historique et les résultats sans limite automatique. Les traces brutes des exécutions terminées depuis plus de 30 jours sont éligibles à un nettoyage volontaire : `npm run traces:preview` affiche le nombre et la taille, puis `node scripts/prune-traces.mjs --apply` supprime uniquement ces traces et diagnostics. SQLite et les résultats restent conservés. Aucune suppression des anciennes données n’est faite automatiquement.
 
-## Registre de projets (V0.4 en cours)
+## Registre et isolation des projets
 
-Le registre local `data/projects.json`, exclu de Git, conserve des déclarations et non des autorisations effectives. La commande facultative `verify` vérifie en lecture seule la racine canonique et la configuration locale du remote `origin`, sans contacter GitHub. Aucun workflow ne l'utilise encore pour accéder à un projet. Exemple avec un chemin synthétique :
+Le registre local `data/projects.json`, exclu de Git, conserve les chemins, remotes GitHub et permissions par projet. Les workflows d’agents restent limités aux fixtures. Exemple de déclaration ; le chemin et le remote doivent correspondre à un dépôt pour les commandes `verify`, `simulate` et `prepare` :
 
 ```sh
 printf '%s' '{"id":"fixture","path":"/tmp/fixture","github":"https://github.com/example/fixture.git","permissions":{"read":true,"isolatedWrite":true,"commit":false,"push":false}}' | node scripts/projects.ts save
 node scripts/projects.ts list
+node scripts/projects.ts plan fixture
+# Après création et configuration du dépôt :
+node scripts/projects.ts verify fixture
 node scripts/projects.ts simulate fixture
-# Pour un vrai dépôt explicitement enregistré : node scripts/projects.ts verify fixture
 node scripts/projects.ts remove fixture
 ```
 
-`save` remplace la déclaration de même identifiant ; `remove` la révoque. Les mises à jour utilisent un verrou local : après un arrêt brutal, vérifier qu’aucune autre commande ne tourne avant de supprimer manuellement `data/projects.json.lock`. Utiliser une URL HTTPS GitHub sans identifiants. `verify` exige la permission de lecture, refuse les métadonnées Git indirectes, les inclusions et les réécritures d’URL, et renvoie une empreinte de configuration ; elle ne vérifie pas l’identité du serveur GitHub ni ne débloque les opérations. La simulation ne lit pas le dépôt, ne contacte aucun remote et n'exécute aucune opération Git. Les permissions déclarées ne débloquent aucune opération : l'isolation complète et le pilote restent à valider. Les workflows existants demeurent limités aux fixtures synthétiques.
+`save` remplace la déclaration de même identifiant ; `remove` la révoque. Les mises à jour utilisent un verrou local : après un arrêt brutal, vérifier qu’aucune autre commande ne tourne avant de supprimer manuellement `data/projects.json.lock`. Les remotes GitHub HTTPS et SSH sont acceptés, sans mot de passe ou jeton dans l’URL.
+
+`plan` n’accède pas au dépôt. `verify` exige la permission de lecture et vérifie la racine canonique et le remote local ; `simulate` ajoute un état Git local en lecture seule, sans fetch, commit ou push. Les références distantes peuvent être anciennes et l’état des sous-modules n’est pas examiné. Les configurations Git avec inclusions, réécritures d’URL, plusieurs URLs ou métadonnées indirectes sont refusées.
+
+Après autorisation explicite d’un pilote, `node scripts/projects.ts prepare <id> --autoriser-pilote` crée sous `data/workspaces/` une copie indépendante des fichiers suivis présents et des fichiers non suivis non ignorés, sous réserve des permissions de lecture et d’écriture isolée. Aucun fichier `.git` n’est partagé. Les conflits Git non résolus, les liens, les fichiers spéciaux et les fichiers de plus de 10 Mio sont refusés ; la copie est limitée à 5 000 chemins et 100 Mio. Elle reflète les fichiers du répertoire de travail, pas le contenu de l’index Git ; elle ne fournit pas de snapshot atomique si le projet change en même temps. Elle peut contenir des secrets déjà présents dans les fichiers versionnables : aucun contrôle de secrets ni push n’est exécuté à cette étape. Les fichiers restent locaux sous `data/` et peuvent être supprimés manuellement après usage.
+
+Cette préparation ne lance aucun agent sur le projet. Les permissions ne permettent pas encore aux workflows Pi ou Git Guardian de fonctionner sur les projets réels : le pilote et l’activation de ces opérations demandent ton autorisation et une intégration adaptée.
 
 ## Mesures et statistiques
 
@@ -78,6 +86,11 @@ npm run build
 npm run test:ui
 python3 scripts/p0/check-sandbox.py
 python3 scripts/p0/check-git-isolation.py
+node scripts/p0/check-srt-boundary.ts
+node scripts/p0/check-srt-git.ts
+# Avec npm run model dans un autre terminal :
+node scripts/p0/check-srt-engine.ts
+node scripts/p0/check-srt-crash.ts
 ```
 
 Les commandes ci-dessus contrôlent les types, les fonctions et API de la tranche, le bundle et la politique Seatbelt. Le test Playwright utilise des réponses synthétiques simulées et nécessite Chromium installé localement ; les essais réels du workflow documentaire nécessitent aussi Ollama et le modèle local.

@@ -62,10 +62,11 @@
 
 ## V0.4 — Registre, permissions et isolation
 
-- [x] Enregistrer localement les chemins, remotes GitHub déclarés et permissions par projet ; simulation sans accès au dépôt ni réseau.
-- [ ] La commande explicite `verify` vérifie en lecture seule la racine canonique et origin et fournit une empreinte de configuration ; la revérification au moment des opérations reste à intégrer. La révocation et le verrou d’écriture du registre sont disponibles.
-- [ ] Réutiliser une isolation existante et la tester de bout en bout avec Pi, y compris secrets, réseau, descendants, annulation et crash. Une copie indépendante d’un dépôt synthétique sous le profil Seatbelt P0 a permis une modification locale et refusé les écritures dans l’original et via un lien, la lecture d’un secret extérieur et le réseau externe ; ce profil n’isole pas toutes les lectures et reste réservé aux fixtures. Un essai Pi complet sur la fixture documentaire a aussi réussi sous Sandbox Runtime avec proxy limité au modèle local ; intégration, refus sous cette configuration et gestion des interruptions restent à valider dans [AUDIT.md](AUDIT.md#9-essai-sandbox-runtime-et-pi--29-novembre-2026). Un worktree seul ne suffit pas.
-- [ ] Présenter les preuves et proposer un dépôt pilote ; aucune opération réelle avant autorisation explicite de l'utilisateur.
+- [x] Enregistrer et révoquer chemins, remotes GitHub et permissions ; `plan` est sans accès au dépôt et `simulate` inspecte l’état Git local sans mutation ni réseau.
+- [x] Vérifier permission de lecture, racine canonique, remote origin et empreinte de configuration avant et après simulation et préparation ; refuser les configurations ambiguës.
+- [x] Préparer sur demande explicite une copie indépendante des fichiers versionnables, sans métadonnées Git partagées. Refuser les conflits non résolus et les fichiers indirects ou spéciaux, et borner la taille ; voir les limites dans le README.
+- [x] Intégrer Sandbox Runtime au workflow Pi synthétique et vérifier la copie Git, les accès refusés, le proxy, le workflow documentaire, l’arrêt et la réconciliation après crash. Les limites des tests figurent dans [AUDIT.md](AUDIT.md#10-integration-synthetique-v04--29-novembre-2026).
+- [ ] Pilote : présenter ces preuves et obtenir l’autorisation explicite avant préparation ou opération sur un dépôt réel. L’exécution d’agents sur un dépôt réel n’est pas implémentée ; elle nécessite l’intégration des usages V0.5/V0.6 et leurs propres contrôles.
 
 ## V0.5 — Git Guardian opérationnel
 

@@ -18,6 +18,7 @@
     "traces:preview": "node scripts/prune-traces.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sandbox-runtime": "0.0.83",
     "@earendil-works/pi-coding-agent": "1.6.1",
     "@hono/node-server": "2.1.11",
     "@xyflow/react": "13.0.3",
