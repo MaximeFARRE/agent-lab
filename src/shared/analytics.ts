@@ -4,7 +4,6 @@ export interface AnalyticsRow {
   id: string; workflowId: string; agent: string; skills: string[]; model: string; harness: string;
   status: RunStatus; startedAt: string; finishedAt: string | null; usage: Usage | null; attemptCount: number;
   stopRequested?: boolean;
-  hardware?: { samples: number; coveredSeconds: number; systemEnergyJoules: number | null };
 }
 export function summarize(rows: AnalyticsRow[]) {
   const completed = rows.filter((row) => row.finishedAt && !['running', 'cancelling'].includes(row.status));

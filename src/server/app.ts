@@ -7,7 +7,6 @@ import type { Execution } from '../features/execution/execution.ts';
 import { identifier, readLibrary } from '../features/registry/registry.ts';
 import type { MacMonitor } from '../integrations/macmon.ts';
 import { processMetrics } from '../integrations/processes.ts';
-import { readCcusage } from '../integrations/ccusage.ts';
 import { ollamaStatus } from '../integrations/ollama-status.ts';
 
 const browserOrigins = new Set(['http://127.0.0.1:4173', 'http://127.0.0.1:5173']);
@@ -21,7 +20,6 @@ const stop = z.strictObject({});
 export function createApp(root: string, store: Store, execution: Execution, shutdown: AbortSignal, monitor?: MacMonitor) {
   const app = new Hono();
   let systemCache: { until: number; promise: Promise<[Awaited<ReturnType<typeof processMetrics>>, Awaited<ReturnType<typeof ollamaStatus>>]> } | undefined;
-  let ccusageCache: { until: number; promise: ReturnType<typeof readCcusage> } | undefined;
 
   app.use('*', async (c, next) => {
     const host = c.req.header('Host');
@@ -54,10 +52,6 @@ export function createApp(root: string, store: Store, execution: Execution, shut
     }
     const [processes, ollama] = await systemCache.promise;
     return c.json({ ...(monitor?.current() ?? { sample: null, error: 'Collecteur indisponible', intervalSeconds: 5 }), processes, ollama });
-  });
-  app.get('/api/ccusage', async (c) => {
-    if (!ccusageCache || ccusageCache.until < Date.now()) ccusageCache = { until: Date.now() + 60000, promise: readCcusage(root) };
-    return c.json(await ccusageCache.promise);
   });
   app.get('/api/analytics', (c) => c.json({ items: store.analytics(), limit: 500 }));
   app.get('/api/runs', (c) => {

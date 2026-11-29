@@ -150,11 +150,6 @@ export function Live({ id, onTerminal }: { id: string; onTerminal: () => void })
               <dt>Vitesse observée</dt><dd>{metric(run.timing?.tokensPerSecond, 'tokens/s')}</dd></dl>
             <p>Latence : {run.timing?.latencySamples ?? 0}/{run.timing?.samples ?? 0} réponses ; vitesse : {run.timing?.speedSamples ?? 0}/{run.timing?.samples ?? 0}. Mesures Pi incluant les délais de transport.</p>
           </div>}
-          {run.hardware?.samples > 0 && <div className="inspect-block"><h3>Machine entière</h3>
-            <dl><dt>Échantillons</dt><dd>{run.hardware.samples}</dd><dt>Énergie estimée</dt><dd>{metric(run.hardware.systemEnergyJoules, 'J')}</dd>
-              <dt>Durée couverte</dt><dd>{metric(run.hardware.coveredSeconds, 's')}</dd></dl>
-            <p>Puissance système intégrée sur les intervalles observés ; ne représente pas la consommation de l’agent.</p>
-          </div>}
         </>}
       </aside>
     </div>

@@ -38,7 +38,7 @@ server.listen(4173, '127.0.0.1', () => {
     const store = new Store(database);
     store.reconcile();
     const execution = new Execution(root, store);
-    const monitor = new MacMonitor(root, (sample) => store.hardwareSample(sample));
+    const monitor = new MacMonitor(root);
     monitor.start();
     const app = createApp(root, store, execution, shutdown.signal, monitor);
     const dist = join(root, 'dist');

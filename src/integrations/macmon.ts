@@ -37,10 +37,8 @@ export class MacMonitor {
   private failure: string | null = null;
   private closed = false;
   private root: string;
-  private onSample: (sample: HardwareSample) => void;
-  constructor(root: string, onSample: (sample: HardwareSample) => void) {
+  constructor(root: string) {
     this.root = root;
-    this.onSample = onSample;
   }
   start() {
     if (process.env.AGENT_LAB_MACMON === 'off') { this.failure = 'Collecte macmon désactivée'; return; }
@@ -71,7 +69,6 @@ export class MacMonitor {
         if (sample) {
           this.latest = sample;
           this.failure = null;
-          try { this.onSample(sample); } catch { /* ignore sink error */ }
         }
       }
     });

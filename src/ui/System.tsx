@@ -56,7 +56,7 @@ export function System() {
             <dt>Mémoire GPU déclarée</dt><dd>{value(model.gpuMemoryBytes, 'Gio', 1024 ** 3)}</dd></dl>)}<p>Valeurs rapportées par le moteur local.</p></div></section>
       <section className="panel"><div className="panel-heading"><Activity size={18}/><h2>Échantillonnage</h2></div>
         <div className="inspect-block"><p>{s ? `Dernière mesure : ${new Date(s.timestamp).toLocaleString('fr-FR')}` : 'En attente de mesure.'}</p>
-          <p>Les mesures pendant une exécution sont conservées dans son journal. Les mesures au repos restent en mémoire.</p></div></section>
+          <p>Les mesures matérielles restent uniquement en mémoire pour l’écran System.</p></div></section>
     </div>
   </div>;
 }

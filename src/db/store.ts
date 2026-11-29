@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import type { Run, RunEvent, RunStatus, RunSummary, StepId, StepStatus, Usage, Workflow } from '../shared/contracts.ts';
-import type { HardwareSample } from '../shared/contracts.ts';
 
 const columns = `id, workflow_id AS workflowId, title, status,
   started_at AS startedAt, finished_at AS finishedAt, error`;
@@ -69,32 +68,6 @@ export class Store {
       eventId: `${attemptId}:${sourceSequence}:${type}`, runId, stepId, attemptId,
       source: 'pi', sourceSequence, type, payload,
     }, new Date().toISOString());
-  }
-
-  hardwareSample(sample: HardwareSample) {
-    const current = this.db.prepare("SELECT id FROM runs WHERE status IN ('running','cancelling') LIMIT 1").get() as { id: string } | undefined;
-    if (!current) return;
-    const count = this.db.prepare("SELECT COUNT(*) AS count FROM events WHERE run_id = ? AND type = 'hardware.sample'")
-      .get(current.id) as { count: number };
-    if (count.count >= 40) return;
-    this.append({ eventId: `${current.id}:hardware:${sample.timestamp}`, runId: current.id, stepId: null,
-      attemptId: null, source: 'lab', sourceSequence: null, type: 'hardware.sample', payload: { ...sample } }, sample.timestamp);
-  }
-
-  private hardware(id: string) {
-    const events = this.db.prepare("SELECT payload FROM events WHERE run_id = ? AND type = 'hardware.sample' ORDER BY sequence LIMIT 40")
-      .all(id) as { payload: string }[];
-    const samples = events.map((event) => JSON.parse(event.payload) as HardwareSample);
-    let joules = 0, coveredSeconds = 0;
-    for (let i = 1; i < samples.length; i++) {
-      const seconds = (Date.parse(samples[i].timestamp) - Date.parse(samples[i - 1].timestamp)) / 1000;
-      const power = samples[i].systemPowerW;
-      if (seconds > 0 && seconds <= 7.5 && power !== null && Number.isFinite(power) && power >= 0) {
-        joules += seconds * power;
-        coveredSeconds += seconds;
-      }
-    }
-    return { samples: samples.length, coveredSeconds, systemEnergyJoules: coveredSeconds ? joules : null };
   }
 
   private timing(id: string) {
@@ -185,7 +158,7 @@ export class Store {
         return { id: run.id, workflowId: run.workflowId, title: run.title, agent: run.workflow.agent,
           skills: run.workflow.skills ?? [], model: run.model, harness: run.harness, status: run.status,
           startedAt: run.startedAt, finishedAt: run.finishedAt, usage: run.usage, attemptCount: run.attemptCount,
-          hardware: run.hardware, stopRequested: this.db.prepare("SELECT 1 FROM events WHERE run_id = ? AND type = 'run.cancelling' LIMIT 1").get(run.id) !== undefined };
+          stopRequested: this.db.prepare("SELECT 1 FROM events WHERE run_id = ? AND type = 'run.cancelling' LIMIT 1").get(run.id) !== undefined };
       });
   }
 
@@ -212,7 +185,7 @@ export class Store {
     const attemptCount = (this.db.prepare("SELECT COUNT(DISTINCT attempt_id) AS count FROM events WHERE run_id = ? AND type = 'agent.started'").get(id) as { count: number }).count;
     return { ...summary, model: deterministicGit ? 'Non utilisé' : summary.model,
       harness: deterministicGit ? 'Git déterministe' : summary.harness,
-      workflow, attemptCount, hardware: this.hardware(id), timing: this.timing(id), verdict: validation, report: lastPayload('git.report'), diff, steps: workflow.steps.map((step) => ({
+      workflow, attemptCount, timing: this.timing(id), verdict: validation, report: lastPayload('git.report'), diff, steps: workflow.steps.map((step) => ({
       ...steps.find((item) => item.id === step.id)!, ...step,
     })), usage: this.usage(id), agentObserved: this.db.prepare(
       "SELECT 1 FROM events WHERE run_id = ? AND type = 'agent.started' LIMIT 1",

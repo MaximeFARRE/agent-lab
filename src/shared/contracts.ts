@@ -59,7 +59,6 @@ export interface Run extends RunSummary {
   usage: Usage | null;
   agentObserved: boolean;
   attemptCount: number;
-  hardware: { samples: number; coveredSeconds: number; systemEnergyJoules: number | null };
   timing: { samples: number; latencySamples: number; speedSamples: number; firstTokenLatencyMs: number | null; tokensPerSecond: number | null };
   verdict: Record<string, unknown> | null;
   diff: string | null;

@@ -127,29 +127,6 @@ describe('registre synthétique', () => {
 });
 
 describe('migration et projection', () => {
-  it('déduplique les échantillons et intègre seulement les intervalles observés', () => {
-    const id = createRun();
-    const sample = { timestamp: '2026-01-01T00:00:00.000Z', cpuPercent: null, gpuPercent: null,
-      memoryUsedBytes: null, memoryTotalBytes: null, memoryPressurePercent: null, cpuTemperatureC: null,
-      gpuTemperatureC: null, systemPowerW: 10, chipPowerW: null };
-    store.hardwareSample(sample);
-    store.hardwareSample(sample);
-    store.hardwareSample({ ...sample, timestamp: '2026-01-01T00:00:05.000Z', systemPowerW: 20 });
-    store.hardwareSample({ ...sample, timestamp: '2026-01-01T00:00:25.000Z' });
-    expect(store.get(id)?.hardware).toEqual({ samples: 3, coveredSeconds: 5, systemEnergyJoules: 100 });
-    store.finish(id, 'succeeded');
-    store.hardwareSample({ ...sample, timestamp: '2026-01-01T00:00:30.000Z' });
-    expect(store.get(id)?.hardware.samples).toBe(3);
-  });
-
-  it('borne à 40 les échantillons matériels conservés par exécution', () => {
-    const id = createRun();
-    for (let index = 0; index < 45; index++) store.hardwareSample({ timestamp: new Date(1700000000000 + index * 5000).toISOString(),
-      cpuPercent: null, gpuPercent: null, memoryUsedBytes: null, memoryTotalBytes: null, memoryPressurePercent: null,
-      cpuTemperatureC: null, gpuTemperatureC: null, systemPowerW: null, chipPowerW: null });
-    expect(store.get(id)?.hardware.samples).toBe(40);
-  });
-
   it('borne la projection statistique à 500 exécutions', () => {
     for (let index = 0; index < 501; index++) {
       const id = createRun();

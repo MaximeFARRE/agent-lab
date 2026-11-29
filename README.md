@@ -70,11 +70,9 @@ Cette préparation ne lance aucun agent sur le projet. Les permissions ne permet
 
 ## Mesures et statistiques
 
-macmon échantillonne la machine toutes les cinq secondes dans un processus privé d’accès réseau. Les pourcentages CPU et GPU sont les ratios macmon pondérés par fréquence, pas nécessairement les taux d’activité bruts. Au repos, seule la dernière mesure reste en mémoire ; pendant un run, jusqu’à 40 échantillons sont conservés dans ses événements SQLite. L’énergie affichée intègre la puissance système sur les intervalles observés de 7,5 secondes maximum : elle couvre seulement ces intervalles et ne représente pas la consommation de l’agent. Les processus Pi et d’inférence sont affichés lorsqu’ils peuvent être identifiés ; ils ne sont pas suivis historiquement.
+macmon échantillonne la machine toutes les cinq secondes dans un processus privé d’accès réseau. Les pourcentages CPU et GPU sont les ratios macmon pondérés par fréquence, pas nécessairement les taux d’activité bruts. Seule la dernière mesure reste en mémoire pour l’écran System (aucun échantillon matériel n’est enregistré dans SQLite ni agrégé en énergie par run). Les processus Pi et d’inférence sont affichés lorsqu’ils peuvent être identifiés ; ils ne sont pas suivis historiquement.
 
 Analytics analyse au plus les 500 dernières exécutions, avec filtres par workflow, agent, modèle, moteur et skill. Le taux utilise les exécutions terminées ; le temps par réussite inclut le temps des échecs, annulations et interruptions. Le ratio de tokens inclut les échecs et tentatives, mais reste indisponible si les mesures manquent, si plusieurs modèles sont mélangés ou si des runs déterministes sont inclus. Les arrêts demandés sont observés ; les autres interventions humaines ne sont pas quantifiées. Les durées de premier delta et vitesses affichées dans Live sont observées par Pi, avec les délais de transport, et non des mesures internes garanties par Ollama.
-
-L’historique ccusage est distinct des runs Agent Lab et n’est jamais additionné à leurs tokens. Pour l’utiliser, placer explicitement un historique Claude compatible dans `data/ccusage/projects/`, disposer de ccusage dans le `PATH` (ou de l’installation P0 locale), puis cliquer sur **Lire l’historique local** dans Analytics. L’appel est hors ligne et interdit le réseau au niveau du processus. Les totaux ccusage peuvent ignorer des champs absents ; les zéros sont donc présentés comme indisponibles et les coûts éventuels comme des estimations, jamais comme des factures.
 
 ## Contrôles
 
