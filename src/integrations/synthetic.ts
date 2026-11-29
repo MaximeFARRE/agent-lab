@@ -6,10 +6,14 @@ import { readGreeting } from './greeting.ts';
 import { minimalEnv, modelsJson, settingsJson } from './pi.ts';
 
 const exec = promisify(execFile);
-export const fixtureIds = ['greeting', 'git-synthetic'] as const;
+export const fixtureIds = ['greeting', 'git-synthetic', 'project'] as const;
 export type FixtureId = (typeof fixtureIds)[number];
-const plans: Record<FixtureId, string> = { greeting: 'prepare,pi,verify', 'git-synthetic': 'prepare,git' };
-export const supportsPlan = (fixture: FixtureId, kinds: string[]) => plans[fixture] === kinds.join(',');
+const plans: Record<FixtureId, string[]> = {
+  greeting: ['prepare,pi,verify'],
+  'git-synthetic': ['prepare,git'],
+  project: ['project-git'],
+};
+export const supportsPlan = (fixture: FixtureId, kinds: string[]) => plans[fixture].includes(kinds.join(','));
 
 export function visibleFixture(root: string) {
   return { id: 'greeting' as const, files: readGreeting(root).map(({ name }) => name) };

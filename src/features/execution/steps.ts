@@ -4,6 +4,8 @@ import { inspectGitStatus } from '../../integrations/git-guardian.ts';
 import { buildModelsJson, defaultModel, endpoint, runPi } from '../../integrations/pi.ts';
 import { evaluateDocumentation, prepareSynthetic } from '../../integrations/synthetic.ts';
 import type { ModelDefinition, StepDefinition, Workflow } from '../../shared/contracts.ts';
+import type { Project } from '../projects/registry.ts';
+import { verifyProject } from '../projects/verify.ts';
 
 export interface StepContext {
   root: string;
@@ -14,6 +16,7 @@ export interface StepContext {
   modelConfig: ModelDefinition;
   instructions: string;
   skills: { id: string; instructions: string }[];
+  projects: Project[];
   signal: AbortSignal;
 }
 
@@ -73,6 +76,45 @@ async function runSyntheticGitStep(ctx: StepContext, step: StepDefinition) {
   if (!passed) throw new Error('Le rapport Git ne correspond pas à la fixture attendue.');
 }
 
+async function runProjectGitStep(ctx: StepContext, step: StepDefinition) {
+  if (ctx.projects.length === 0) throw new Error('Aucun projet enregistré autorisé en lecture.');
+  const entries = [];
+  for (const project of ctx.projects) {
+    ctx.signal.throwIfAborted();
+    try {
+      const before = verifyProject(project);
+      const status = await inspectGitStatus(before.canonicalPath, join(ctx.directory, 'tmp'), ctx.signal);
+      const after = verifyProject(project);
+      if (before.canonicalPath !== after.canonicalPath || before.configSha256 !== after.configSha256) {
+        throw new Error('Le dépôt ou sa configuration a changé pendant l’audit.');
+      }
+      entries.push({
+        projectId: project.id,
+        path: before.canonicalPath,
+        ok: true,
+        ...status,
+      });
+    } catch (error) {
+      entries.push({
+        projectId: project.id,
+        path: project.path,
+        ok: false,
+        error: error instanceof Error ? error.message.slice(0, 300) : 'Erreur d’audit Git.',
+      });
+    }
+  }
+  const passed = entries.every((entry) => entry.ok);
+  ctx.store.labEvent(ctx.runId, 'git.report', step.id, {
+    projects: entries,
+    remoteFreshness: 'last-local-fetch',
+  });
+  ctx.store.labEvent(ctx.runId, 'validation.completed', step.id, { passed });
+  if (!passed) {
+    const failed = entries.filter((entry) => !entry.ok).length;
+    throw new Error(`${failed} dépôt(s) sur ${entries.length} n’ont pas pu être vérifiés.`);
+  }
+}
+
 export async function executeStep(ctx: StepContext, step: StepDefinition) {
   switch (step.kind) {
     case 'prepare':
@@ -92,6 +134,9 @@ export async function executeStep(ctx: StepContext, step: StepDefinition) {
       return;
     case 'git':
       await runSyntheticGitStep(ctx, step);
+      return;
+    case 'project-git':
+      await runProjectGitStep(ctx, step);
       return;
     default:
       throw new Error('Capacité inconnue.');

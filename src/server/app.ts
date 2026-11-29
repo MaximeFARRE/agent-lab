@@ -1,9 +1,11 @@
+import { join } from 'node:path';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { streamSSE } from 'hono/streaming';
 import { z } from 'zod';
 import type { Store } from '../db/store.ts';
 import type { Execution } from '../features/execution/execution.ts';
+import { type Project, readProjects } from '../features/projects/registry.ts';
 import { identifier, readLibrary } from '../features/registry/registry.ts';
 import type { MacMonitor } from '../integrations/macmon.ts';
 import { ollamaStatus } from '../integrations/ollama-status.ts';
@@ -18,7 +20,8 @@ const cursor = z
   .transform(Number)
   .pipe(z.number().int().nonnegative());
 const runId = z.uuid();
-const launch = z.strictObject({ workflowId: identifier });
+const projectIdSchema = z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/);
+const launch = z.strictObject({ workflowId: identifier, projectId: projectIdSchema.optional() });
 const stop = z.strictObject({});
 
 export function createApp(
@@ -95,7 +98,22 @@ export function createApp(
       ...selected.map((skill) => `Skill ${skill.id}:\n${skill.instructions}`),
     ].join('\n\n');
     const modelConfig = workflow.model ? library.models?.find((item) => item.id === workflow.model) : undefined;
-    const id = execution.start(workflow, instructions, selected, modelConfig);
+    let projects: Project[] = [];
+    if (workflow.fixture === 'project') {
+      const registered = readProjects(join(root, 'data/projects.json'));
+      if (result.data.projectId) {
+        const target = registered.find((item) => item.id === result.data.projectId);
+        if (!target) return c.json({ error: 'Projet enregistré introuvable.' }, 404);
+        if (!target.permissions.read) return c.json({ error: 'Lecture non autorisée pour ce projet.' }, 403);
+        projects = [target];
+      } else {
+        projects = registered.filter((item) => item.permissions.read);
+        if (!projects.length) return c.json({ error: 'Aucun projet enregistré avec permission de lecture.' }, 409);
+      }
+    } else if (result.data.projectId) {
+      return c.json({ error: 'Ce workflow synthétique n’accepte pas de projet.' }, 400);
+    }
+    const id = execution.start(workflow, instructions, selected, modelConfig, projects);
     if (!id) return c.json({ error: 'Une exécution est déjà active ou le serveur s’arrête.' }, 409);
     return c.json({ id }, 201);
   });

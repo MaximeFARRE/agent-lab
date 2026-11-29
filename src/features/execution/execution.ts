@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import type { Store } from '../../db/store.ts';
 import { buildModelsJson, defaultModel, harness, settingsJson } from '../../integrations/pi.ts';
 import type { ModelDefinition, Workflow } from '../../shared/contracts.ts';
+import type { Project } from '../projects/registry.ts';
 import { executeStep } from './steps.ts';
 
 const inputs = [
@@ -72,6 +73,7 @@ export class Execution {
     instructions: string,
     skills: { id: string; instructions: string }[] = [],
     modelConfig: ModelDefinition = defaultModel,
+    projects: Project[] = [],
   ) {
     if (this.active || this.closing) return undefined;
     if (
@@ -121,7 +123,7 @@ export class Execution {
     });
     const controller = new AbortController();
     const done = Promise.resolve()
-      .then(() => this.run(id, workflow, instructions, skills, modelConfig, controller))
+      .then(() => this.run(id, workflow, instructions, skills, modelConfig, projects, controller))
       .finally(() => {
         this.active = undefined;
       });
@@ -147,6 +149,7 @@ export class Execution {
     instructions: string,
     skills: { id: string; instructions: string }[],
     modelConfig: ModelDefinition,
+    projects: Project[],
     controller: AbortController,
   ) {
     const signal = controller.signal;
@@ -179,6 +182,7 @@ export class Execution {
         modelConfig,
         instructions,
         skills,
+        projects,
         signal,
       };
       for (const step of workflow.steps) {

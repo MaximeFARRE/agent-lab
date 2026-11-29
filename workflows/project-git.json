@@ -1,0 +1,16 @@
+{
+  "title": "Auditer les projets Git (L0)",
+  "description": "Contrôle déterministe en lecture seule des dépôts enregistrés autorisés, sans réseau ni écriture.",
+  "fixture": "project",
+  "agent": "git-guardian",
+  "skills": [],
+  "timeoutSeconds": 60,
+  "steps": [
+    {
+      "id": "audit",
+      "label": "Auditer les dépôts",
+      "description": "Vérifier la configuration locale et relever l’état Git en lecture seule.",
+      "kind": "project-git"
+    }
+  ]
+}

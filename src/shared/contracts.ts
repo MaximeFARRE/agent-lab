@@ -2,11 +2,25 @@ export type StepId = string;
 export type RunStatus = 'running' | 'cancelling' | 'succeeded' | 'failed' | 'cancelled' | 'interrupted';
 export type StepStatus = 'pending' | 'running' | 'succeeded' | 'failed' | 'cancelled' | 'interrupted';
 
+export type StepKind = 'prepare' | 'pi' | 'verify' | 'git' | 'project-git';
+
 export interface StepDefinition {
   id: StepId;
   label: string;
   description: string;
-  kind?: 'prepare' | 'pi' | 'verify' | 'git';
+  kind?: StepKind;
+}
+
+export interface ProjectSummary {
+  id: string;
+  path: string;
+  github: string;
+  permissions: {
+    read: boolean;
+    isolatedWrite: boolean;
+    commit: boolean;
+    push: boolean;
+  };
 }
 
 export interface ModelDefinition {
@@ -20,7 +34,7 @@ export interface Workflow {
   id: string;
   title: string;
   description: string;
-  fixture: 'greeting' | 'git-synthetic';
+  fixture: 'greeting' | 'git-synthetic' | 'project';
   agent: string;
   model?: string;
   timeoutSeconds: number;
@@ -34,6 +48,7 @@ export interface Library {
   agents: { id: string; instructions: string }[];
   skills: { id: string; instructions: string }[];
   models?: ModelDefinition[];
+  projects?: ProjectSummary[];
   fixture: { id: 'greeting'; files: string[] } | null;
   errors: string[];
 }

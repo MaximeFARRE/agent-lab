@@ -51,6 +51,7 @@ export function App() {
   const [active, setActive] = useState<RunSummary>();
   const [ready, setReady] = useState(false);
   const [workflowId, setWorkflowId] = useState('');
+  const [projectId, setProjectId] = useState('');
   const [launching, setLaunching] = useState(false);
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
@@ -116,11 +117,13 @@ export function App() {
     setLocationState({ view: next, id: run });
   }
 
-  async function start(id: string) {
+  async function start(id: string, selectedProjectId?: string) {
     setLaunching(true);
     setError('');
     try {
-      const launched = await post<{ id: string }>('/runs', { workflowId: id });
+      const body: { workflowId: string; projectId?: string } = { workflowId: id };
+      if (selectedProjectId) body.projectId = selectedProjectId;
+      const launched = await post<{ id: string }>('/runs', body);
       setOffset(0);
       navigate('live', launched.id);
       onTerminal();
@@ -229,9 +232,31 @@ export function App() {
                   ))}
                   {!library?.workflows.length && <option value="">Aucun workflow disponible</option>}
                 </select>
+                {workflow?.fixture === 'project' && (
+                  <>
+                    <label className="sr-only" htmlFor="project-picker">
+                      Projet enregistré
+                    </label>
+                    <select
+                      id="project-picker"
+                      value={projectId}
+                      disabled={!library?.projects?.length}
+                      onChange={(event) => setProjectId(event.target.value)}
+                    >
+                      <option value="">Tous les projets autorisés</option>
+                      {library?.projects?.map((item) => (
+                        <option value={item.id} key={item.id}>
+                          {item.id}
+                        </option>
+                      ))}
+                    </select>
+                  </>
+                )}
                 <button
                   className="primary"
-                  onClick={() => workflow && void start(workflow.id)}
+                  onClick={() =>
+                    workflow && void start(workflow.id, workflow.fixture === 'project' ? projectId : undefined)
+                  }
                   disabled={!canLaunch || !workflow}
                 >
                   <Play size={16} /> Lancer
@@ -317,6 +342,32 @@ export function App() {
                     ))}
                   </section>
                 )}
+                <section className="panel">
+                  <div className="panel-heading">
+                    <ShieldCheck size={18} />
+                    <h2>Projets enregistrés</h2>
+                  </div>
+                  {library?.projects && library.projects.length > 0 ? (
+                    library.projects.map((project) => (
+                      <div className="definition" key={project.id}>
+                        <strong>{project.id}</strong>
+                        <p>{project.path}</p>
+                        <p>
+                          {[
+                            project.permissions.read && 'L0 Lecture',
+                            project.permissions.isolatedWrite && 'L2 Écriture isolée',
+                            project.permissions.commit && 'L3 Commit',
+                            project.permissions.push && 'L4 Push',
+                          ]
+                            .filter(Boolean)
+                            .join(' · ') || 'Aucune permission'}
+                        </p>
+                      </div>
+                    ))
+                  ) : (
+                    <p className="panel-padding">Aucun projet enregistré dans data/projects.json.</p>
+                  )}
+                </section>
                 <section className="panel">
                   <div className="panel-heading">
                     <ShieldCheck size={18} />

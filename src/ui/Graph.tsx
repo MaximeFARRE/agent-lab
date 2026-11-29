@@ -9,7 +9,13 @@ type StepNode = Node<
   { step: Run['steps'][number]; vertical: boolean; first: boolean; last: boolean; inspect: () => void },
   'step'
 >;
-const icons = { prepare: Folder, pi: Bot, verify: ShieldCheck, git: ShieldCheck };
+const icons = {
+  prepare: Folder,
+  pi: Bot,
+  verify: ShieldCheck,
+  git: ShieldCheck,
+  'project-git': ShieldCheck,
+};
 const narrow = window.matchMedia('(max-width: 620px)');
 function subscribe(callback: () => void) {
   narrow.addEventListener('change', callback);

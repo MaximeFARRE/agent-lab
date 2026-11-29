@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { defaultModel } from '../../integrations/pi.ts';
 import { fixtureIds, supportsPlan, visibleFixture } from '../../integrations/synthetic.ts';
 import type { Library, ModelDefinition } from '../../shared/contracts.ts';
+import { readProjects } from '../projects/registry.ts';
 
 export const identifier = z.string().regex(/^[a-z][a-z0-9-]{0,47}$/);
 const modelId = z.string().regex(/^[a-zA-Z0-9._-]+(?::[a-zA-Z0-9._-]+)?$/);
@@ -38,10 +39,10 @@ const definition = z.strictObject({
         id: identifier,
         label: z.string().min(1).max(100),
         description: z.string().min(1).max(500),
-        kind: z.enum(['prepare', 'pi', 'verify', 'git']),
+        kind: z.enum(['prepare', 'pi', 'verify', 'git', 'project-git']),
       }),
     )
-    .min(2)
+    .min(1)
     .max(8),
 });
 
@@ -75,9 +76,22 @@ function readDefinition(path: string): string {
 }
 
 export function readLibrary(root: string): Library {
-  const library: Library = { agents: [], workflows: [], skills: [], models: [], fixture: null, errors: [] };
+  const library: Library = {
+    agents: [],
+    workflows: [],
+    skills: [],
+    models: [],
+    projects: [],
+    fixture: null,
+    errors: [],
+  };
   const { defaultModelId, models } = readModelsConfig(root, library.errors);
   library.models = models;
+  try {
+    library.projects = readProjects(join(root, 'data/projects.json'));
+  } catch (error) {
+    library.errors.push(`data/projects.json · ${error instanceof Error ? error.message : 'Lecture impossible'}`);
+  }
   try {
     library.fixture = visibleFixture(root);
   } catch {

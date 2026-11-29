@@ -35,7 +35,10 @@ type AnalyticsQueryRow = {
 };
 
 function isDeterministicGit(workflow: Workflow): boolean {
-  return workflow.steps.some((step) => step.kind === 'git') && !workflow.steps.some((step) => step.kind === 'pi');
+  return (
+    workflow.steps.some((step) => step.kind === 'git' || step.kind === 'project-git') &&
+    !workflow.steps.some((step) => step.kind === 'pi')
+  );
 }
 
 function buildUsage(

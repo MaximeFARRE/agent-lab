@@ -154,23 +154,67 @@ export function Live({ id, onTerminal }: { id: string; onTerminal: () => void })
                 ))}
               </dl>
             )}
-          {run.report && (
-            <dl>
-              <dt>Branche</dt>
-              <dd>{String(run.report.branch ?? 'Indisponible')}</dd>
-              <dt>Suivi local</dt>
-              <dd>{String(run.report.upstream ?? 'Indisponible')}</dd>
-              <dt>Commits en avance</dt>
-              <dd>{number(typeof run.report.ahead === 'number' ? run.report.ahead : null)}</dd>
-              <dt>Commits en retard</dt>
-              <dd>{number(typeof run.report.behind === 'number' ? run.report.behind : null)}</dd>
-              <dt>Modifications</dt>
-              <dd>
-                {run.report.dirty === true ? 'Présentes' : run.report.dirty === false ? 'Aucune' : 'Indisponible'}
-              </dd>
-              <dt>Fraîcheur</dt>
-              <dd>Dernières références locales, sans fetch</dd>
-            </dl>
+          {run.report && Array.isArray(run.report.projects) ? (
+            <div className="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Projet</th>
+                    <th>Branche</th>
+                    <th>Suivi local</th>
+                    <th>Avance / Retard</th>
+                    <th>Modifications</th>
+                    <th>Statut</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(run.report.projects as Record<string, unknown>[]).map((entry, idx) => (
+                    <tr key={typeof entry.projectId === 'string' ? entry.projectId : idx}>
+                      <td>
+                        <strong>{String(entry.projectId ?? '—')}</strong>
+                        <small>{String(entry.path ?? '')}</small>
+                      </td>
+                      <td>{entry.ok === true ? String(entry.branch ?? '—') : '—'}</td>
+                      <td>{entry.ok === true ? String(entry.upstream ?? '—') : '—'}</td>
+                      <td>
+                        {entry.ok === true
+                          ? `+${number(typeof entry.ahead === 'number' ? entry.ahead : null)} / -${number(typeof entry.behind === 'number' ? entry.behind : null)}`
+                          : '—'}
+                      </td>
+                      <td>
+                        {entry.ok === true
+                          ? entry.dirty === true
+                            ? 'Présentes'
+                            : entry.dirty === false
+                              ? 'Aucune'
+                              : 'Indisponible'
+                          : '—'}
+                      </td>
+                      <td>{entry.ok === true ? 'Vérifié (L0)' : String(entry.error ?? 'Échec')}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            run.report && (
+              <dl>
+                <dt>Branche</dt>
+                <dd>{String(run.report.branch ?? 'Indisponible')}</dd>
+                <dt>Suivi local</dt>
+                <dd>{String(run.report.upstream ?? 'Indisponible')}</dd>
+                <dt>Commits en avance</dt>
+                <dd>{number(typeof run.report.ahead === 'number' ? run.report.ahead : null)}</dd>
+                <dt>Commits en retard</dt>
+                <dd>{number(typeof run.report.behind === 'number' ? run.report.behind : null)}</dd>
+                <dt>Modifications</dt>
+                <dd>
+                  {run.report.dirty === true ? 'Présentes' : run.report.dirty === false ? 'Aucune' : 'Indisponible'}
+                </dd>
+                <dt>Fraîcheur</dt>
+                <dd>Dernières références locales, sans fetch</dd>
+              </dl>
+            )
           )}
           {run.diff && (
             <>
