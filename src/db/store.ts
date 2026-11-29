@@ -37,7 +37,7 @@ type AnalyticsQueryRow = {
 function isDeterministicGit(workflow: Workflow): boolean {
   return (
     workflow.steps.some((step) => step.kind === 'git' || step.kind === 'project-git') &&
-    !workflow.steps.some((step) => step.kind === 'pi')
+    !workflow.steps.some((step) => step.kind === 'pi' || step.kind === 'project-pi')
   );
 }
 
@@ -63,11 +63,12 @@ export class Store {
       this.db.exec('PRAGMA foreign_keys = ON;');
       this.transaction(() => {
         const { user_version } = this.db.prepare('PRAGMA user_version').get() as { user_version: number };
-        if (user_version > 3) throw new Error(`Version SQLite inconnue · ${user_version}`);
+        if (user_version > 4) throw new Error(`Version SQLite inconnue · ${user_version}`);
         if (user_version === 0) this.db.exec(readFileSync(new URL('./001-initial.sql', import.meta.url), 'utf8'));
         if (user_version < 2) this.db.exec(readFileSync(new URL('./002-attempts.sql', import.meta.url), 'utf8'));
         if (user_version < 3) this.db.exec(readFileSync(new URL('./003-run-metrics.sql', import.meta.url), 'utf8'));
-        if (user_version < 3) this.db.exec('PRAGMA user_version = 3');
+        if (user_version < 4) this.db.exec(readFileSync(new URL('./004-approval.sql', import.meta.url), 'utf8'));
+        if (user_version < 4) this.db.exec('PRAGMA user_version = 4');
       });
       this.db.exec('PRAGMA journal_mode = WAL;');
     } catch (error) {
@@ -226,7 +227,9 @@ export class Store {
       this.db.prepare('INSERT INTO run_metrics (run_id) VALUES (?)').run(run.id);
       const insertStep = this.db.prepare("INSERT INTO steps (run_id, id, status) VALUES (?, ?, 'pending')");
       for (const step of run.workflow.steps) insertStep.run(run.id, step.id);
-      const piStep = run.workflow.steps.find((step) => step.kind === 'pi' || (!step.kind && step.id === 'document'));
+      const piStep = run.workflow.steps.find(
+        (step) => step.kind === 'pi' || step.kind === 'project-pi' || (!step.kind && step.id === 'document'),
+      );
       if (piStep) {
         this.db
           .prepare('INSERT INTO attempts (id, run_id, step_id) VALUES (?, ?, ?)')
@@ -273,7 +276,90 @@ export class Store {
     });
   }
 
-  finish(id: string, status: Exclude<RunStatus, 'running' | 'cancelling'>, error: string | null = null) {
+  awaitApproval(
+    id: string,
+    approval: {
+      projectId: string;
+      projectPath: string;
+      targetFile: string;
+      baseSha256: string;
+      proposedPath: string;
+      proposedSha256: string;
+      diff: string;
+    },
+  ) {
+    this.transaction(() => {
+      const result = this.db
+        .prepare("UPDATE runs SET status = 'awaiting_approval' WHERE id = ? AND status = 'running'")
+        .run(id);
+      if (result.changes === 0) return;
+      this.db
+        .prepare(`INSERT INTO approvals
+          (run_id, project_id, project_path, target_file, base_sha256, proposed_path, proposed_sha256, diff)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
+        .run(
+          id,
+          approval.projectId,
+          approval.projectPath,
+          approval.targetFile,
+          approval.baseSha256,
+          approval.proposedPath,
+          approval.proposedSha256,
+          approval.diff,
+        );
+      this.labEvent(id, 'run.awaiting_approval', null, {
+        projectId: approval.projectId,
+        targetFile: approval.targetFile,
+      });
+      this.refreshMetrics(id);
+    });
+  }
+
+  getApproval(id: string) {
+    return this.db
+      .prepare(`SELECT run_id AS runId, project_id AS projectId, project_path AS projectPath,
+          target_file AS targetFile, base_sha256 AS baseSha256, proposed_path AS proposedPath,
+          proposed_sha256 AS proposedSha256, diff, decision, decided_at AS decidedAt
+        FROM approvals WHERE run_id = ?`)
+      .get(id) as
+      | {
+          runId: string;
+          projectId: string;
+          projectPath: string;
+          targetFile: string;
+          baseSha256: string;
+          proposedPath: string;
+          proposedSha256: string;
+          diff: string;
+          decision: 'approved' | 'rejected' | null;
+          decidedAt: string | null;
+        }
+      | undefined;
+  }
+
+  resolveApproval(id: string, decision: 'approved' | 'rejected') {
+    const now = new Date().toISOString();
+    const finalStatus = decision === 'approved' ? 'succeeded' : 'cancelled';
+    return this.transaction(() => {
+      const updated = this.db
+        .prepare('UPDATE approvals SET decision = ?, decided_at = ? WHERE run_id = ? AND decision IS NULL')
+        .run(decision, now, id);
+      if (updated.changes === 0) return false;
+      this.db
+        .prepare("UPDATE runs SET status = ?, finished_at = ? WHERE id = ? AND status = 'awaiting_approval'")
+        .run(finalStatus, now, id);
+      this.labEvent(id, `run.${decision}`, null);
+      this.labEvent(id, `run.${finalStatus}`, null);
+      this.refreshMetrics(id);
+      return true;
+    });
+  }
+
+  finish(
+    id: string,
+    status: Exclude<RunStatus, 'running' | 'cancelling' | 'awaiting_approval'>,
+    error: string | null = null,
+  ) {
     const now = new Date().toISOString();
     this.transaction(() => {
       const result = this.db
@@ -384,6 +470,7 @@ export class Store {
       | Pick<AnalyticsQueryRow, 'input' | 'output' | 'cacheRead' | 'cacheWrite' | 'totalTokens' | 'attemptCount'>
       | undefined;
     const attemptCount = metricsRow?.attemptCount ?? 0;
+    const approvalRow = this.getApproval(id);
     return {
       ...summary,
       workflow,
@@ -392,6 +479,15 @@ export class Store {
       verdict: validation,
       report: lastPayload('git.report'),
       diff,
+      approval: approvalRow
+        ? {
+            projectId: approvalRow.projectId,
+            targetFile: approvalRow.targetFile,
+            diff: approvalRow.diff,
+            decision: approvalRow.decision,
+            decidedAt: approvalRow.decidedAt,
+          }
+        : null,
       steps: workflow.steps.map((step) => ({
         ...steps.find((item) => item.id === step.id)!,
         ...step,

@@ -49,6 +49,8 @@ interface PiRun {
   directory: string;
   instructions: string;
   modelId?: string;
+  extension?: string;
+  tools?: string;
   attempt?: number;
   skillNames?: string[];
   signal: AbortSignal;
@@ -60,6 +62,8 @@ export async function runPi({
   directory,
   instructions,
   modelId = model,
+  extension = 'fixture-tools.mjs',
+  tools = 'read_fixture,edit_fixture',
   attempt = 1,
   skillNames = [],
   signal,
@@ -68,14 +72,28 @@ export async function runPi({
   signal.throwIfAborted();
   const runtime = mkdtempSync('/private/tmp/agent-lab-srt-');
   try {
-    await runPiInSandbox({ root, directory, instructions, modelId, attempt, skillNames, signal, event }, runtime);
+    await runPiInSandbox(
+      { root, directory, instructions, modelId, extension, tools, attempt, skillNames, signal, event },
+      runtime,
+    );
   } finally {
     rmSync(runtime, { recursive: true, force: true });
   }
 }
 
 async function runPiInSandbox(
-  { root, directory, instructions, modelId = model, attempt = 1, skillNames = [], signal, event }: PiRun,
+  {
+    root,
+    directory,
+    instructions,
+    modelId = model,
+    extension = 'fixture-tools.mjs',
+    tools = 'read_fixture,edit_fixture',
+    attempt = 1,
+    skillNames = [],
+    signal,
+    event,
+  }: PiRun,
   runtime: string,
 ) {
   const cwd = join(directory, 'repo');
@@ -110,10 +128,10 @@ async function runPiInSandbox(
     '--no-context-files',
     ...skillNames.flatMap((name) => ['--skill', join(agent, 'skills', name, 'SKILL.md')]),
     '--extension',
-    join(agent, 'fixture-tools.mjs'),
+    join(agent, extension),
     '--no-builtin-tools',
     '--tools',
-    'read_fixture,edit_fixture',
+    tools,
     '--thinking',
     'off',
   ];

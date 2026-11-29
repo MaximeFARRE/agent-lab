@@ -11,7 +11,7 @@ export type FixtureId = (typeof fixtureIds)[number];
 const plans: Record<FixtureId, string[]> = {
   greeting: ['prepare,pi,verify'],
   'git-synthetic': ['prepare,git'],
-  project: ['project-git'],
+  project: ['project-git', 'project-prepare,project-pi,project-verify'],
 };
 export const supportsPlan = (fixture: FixtureId, kinds: string[]) => plans[fixture].includes(kinds.join(','));
 

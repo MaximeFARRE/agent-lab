@@ -39,7 +39,16 @@ const definition = z.strictObject({
         id: identifier,
         label: z.string().min(1).max(100),
         description: z.string().min(1).max(500),
-        kind: z.enum(['prepare', 'pi', 'verify', 'git', 'project-git']),
+        kind: z.enum([
+          'prepare',
+          'pi',
+          'verify',
+          'git',
+          'project-git',
+          'project-prepare',
+          'project-pi',
+          'project-verify',
+        ]),
       }),
     )
     .min(1)
@@ -141,7 +150,7 @@ export function readLibrary(root: string): Library {
             )
           )
             throw new Error('Combinaison de capacités synthétiques non prise en charge.');
-          const usesPi = data.steps.some((step) => step.kind === 'pi');
+          const usesPi = data.steps.some((step) => step.kind === 'pi' || step.kind === 'project-pi');
           if (!usesPi && (data.skills.length || data.maxAttempts > 1 || data.model)) {
             throw new Error('Skills, modèle et tentatives réservés aux étapes Pi.');
           }

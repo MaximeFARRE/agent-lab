@@ -15,6 +15,9 @@ const icons = {
   verify: ShieldCheck,
   git: ShieldCheck,
   'project-git': ShieldCheck,
+  'project-prepare': Folder,
+  'project-pi': Bot,
+  'project-verify': ShieldCheck,
 };
 const narrow = window.matchMedia('(max-width: 620px)');
 function subscribe(callback: () => void) {
@@ -49,7 +52,9 @@ function StepCard({ data, selected }: NodeProps<StepNode>) {
         </span>
         <strong>{step.label}</strong>
         <span className="step-kind">
-          {step.kind === 'pi' || (!step.kind && step.id === 'document') ? 'Pi RPC' : 'Contrôle local'}
+          {step.kind === 'pi' || step.kind === 'project-pi' || (!step.kind && step.id === 'document')
+            ? 'Pi RPC'
+            : 'Contrôle local'}
         </span>
       </button>
       {!last && <Handle type="source" position={vertical ? Position.Bottom : Position.Right} />}

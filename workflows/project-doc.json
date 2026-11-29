@@ -1,0 +1,29 @@
+{
+  "title": "Mettre à jour le README d’un projet",
+  "description": "Copie un projet autorisé dans un espace isolé, fait proposer une mise à jour de README.md par Pi sans shell, puis attend votre approbation du diff.",
+  "fixture": "project",
+  "agent": "documentation",
+  "skills": ["documentation-review"],
+  "timeoutSeconds": 180,
+  "maxAttempts": 1,
+  "steps": [
+    {
+      "id": "prepare",
+      "label": "Copier le projet isolé",
+      "description": "Copier les fichiers versionnables sans métadonnées Git.",
+      "kind": "project-prepare"
+    },
+    {
+      "id": "document",
+      "label": "Proposer la mise à jour",
+      "description": "Exécuter Pi sans shell sur la copie isolée (édition limitée à README.md).",
+      "kind": "project-pi"
+    },
+    {
+      "id": "review",
+      "label": "Préparer le diff",
+      "description": "Calculer le diff unifié et mettre en attente d’approbation.",
+      "kind": "project-verify"
+    }
+  ]
+}

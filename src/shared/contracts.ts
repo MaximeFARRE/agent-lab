@@ -1,8 +1,31 @@
 export type StepId = string;
-export type RunStatus = 'running' | 'cancelling' | 'succeeded' | 'failed' | 'cancelled' | 'interrupted';
+export type RunStatus =
+  | 'running'
+  | 'cancelling'
+  | 'awaiting_approval'
+  | 'succeeded'
+  | 'failed'
+  | 'cancelled'
+  | 'interrupted';
 export type StepStatus = 'pending' | 'running' | 'succeeded' | 'failed' | 'cancelled' | 'interrupted';
 
-export type StepKind = 'prepare' | 'pi' | 'verify' | 'git' | 'project-git';
+export type StepKind =
+  | 'prepare'
+  | 'pi'
+  | 'verify'
+  | 'git'
+  | 'project-git'
+  | 'project-prepare'
+  | 'project-pi'
+  | 'project-verify';
+
+export interface Approval {
+  projectId: string;
+  targetFile: string;
+  diff: string;
+  decision: 'approved' | 'rejected' | null;
+  decidedAt: string | null;
+}
 
 export interface StepDefinition {
   id: StepId;
@@ -93,6 +116,7 @@ export interface Run extends RunSummary {
   verdict: Record<string, unknown> | null;
   diff: string | null;
   report: Record<string, unknown> | null;
+  approval?: Approval | null;
   steps: (StepDefinition & { status: StepStatus; startedAt: string | null; finishedAt: string | null })[];
 }
 

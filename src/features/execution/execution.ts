@@ -82,7 +82,7 @@ export class Execution {
     ) {
       throw new Error('Les skills sélectionnés ne correspondent pas au workflow.');
     }
-    const usesPi = workflow.steps.some((step) => step.kind === 'pi');
+    const usesPi = workflow.steps.some((step) => step.kind === 'pi' || step.kind === 'project-pi');
     const selectedModelsJson = buildModelsJson(modelConfig);
     const hashes = Object.fromEntries(
       inputs.map((path) => [
@@ -160,7 +160,10 @@ export class Execution {
       signal.throwIfAborted();
       mkdirSync(directory, { mode: 0o700 });
       created = true;
-      for (const dir of ['repo', 'agent', 'tmp']) mkdirSync(join(directory, dir), { mode: 0o700 });
+      const prepareCreatesRepo = workflow.steps.some((step) => step.kind === 'project-prepare');
+      for (const dir of prepareCreatesRepo ? ['agent', 'tmp'] : ['repo', 'agent', 'tmp']) {
+        mkdirSync(join(directory, dir), { mode: 0o700 });
+      }
       if (skills.length) {
         const skillsDir = join(directory, 'agent', 'skills');
         mkdirSync(skillsDir, { mode: 0o700 });
@@ -173,7 +176,7 @@ export class Execution {
           writeFileSync(join(skillDir, 'SKILL.md'), skill.instructions, { flag: 'wx', mode: 0o400 });
         }
       }
-      const ctx = {
+      const ctx: import('./steps.ts').StepContext = {
         root: this.root,
         store: this.store,
         runId: id,
@@ -192,7 +195,7 @@ export class Execution {
         signal.throwIfAborted();
         this.store.step(id, step.id, 'succeeded');
       }
-      this.store.finish(id, 'succeeded');
+      if (!ctx.awaitingApproval) this.store.finish(id, 'succeeded');
     } catch (error) {
       if (signal.reason === userStop) this.store.finish(id, 'cancelled');
       else if (signal.reason === shutdown) this.store.finish(id, 'interrupted', shutdown.message);

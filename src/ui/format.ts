@@ -3,6 +3,7 @@ import type { RunEvent, RunStatus, StepStatus } from '../shared/contracts.ts';
 export const labels: Record<RunStatus | StepStatus, string> = {
   running: 'En cours',
   cancelling: 'Arrêt en cours',
+  awaiting_approval: 'En attente d’approbation',
   succeeded: 'Réussi',
   failed: 'Échec',
   cancelled: 'Annulé',
@@ -13,6 +14,9 @@ export const labels: Record<RunStatus | StepStatus, string> = {
 const eventLabels: Record<string, string> = {
   'run.started': 'Exécution lancée',
   'run.cancelling': 'Arrêt demandé',
+  'run.awaiting_approval': 'En attente d’approbation',
+  'run.approved': 'Proposition approuvée',
+  'run.rejected': 'Proposition rejetée',
   'run.succeeded': 'Exécution réussie',
   'run.failed': 'Exécution échouée',
   'run.cancelled': 'Exécution annulée',

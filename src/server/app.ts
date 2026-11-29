@@ -5,6 +5,7 @@ import { streamSSE } from 'hono/streaming';
 import { z } from 'zod';
 import type { Store } from '../db/store.ts';
 import type { Execution } from '../features/execution/execution.ts';
+import { ApprovalConflictError, approveRunPatch, rejectRunPatch } from '../features/projects/approval.ts';
 import { type Project, readProjects } from '../features/projects/registry.ts';
 import { identifier, readLibrary } from '../features/registry/registry.ts';
 import type { MacMonitor } from '../integrations/macmon.ts';
@@ -101,7 +102,16 @@ export function createApp(
     let projects: Project[] = [];
     if (workflow.fixture === 'project') {
       const registered = readProjects(join(root, 'data/projects.json'));
-      if (result.data.projectId) {
+      const needsIsolatedWrite = workflow.steps.some((step) => step.kind === 'project-prepare');
+      if (needsIsolatedWrite) {
+        if (!result.data.projectId) return c.json({ error: 'Un projet cible doit être sélectionné.' }, 400);
+        const target = registered.find((item) => item.id === result.data.projectId);
+        if (!target) return c.json({ error: 'Projet enregistré introuvable.' }, 404);
+        if (!target.permissions.isolatedWrite) {
+          return c.json({ error: 'Écriture isolée non autorisée pour ce projet.' }, 403);
+        }
+        projects = [target];
+      } else if (result.data.projectId) {
         const target = registered.find((item) => item.id === result.data.projectId);
         if (!target) return c.json({ error: 'Projet enregistré introuvable.' }, 404);
         if (!target.permissions.read) return c.json({ error: 'Lecture non autorisée pour ce projet.' }, 403);
@@ -131,6 +141,31 @@ export function createApp(
     }
     if (!execution.stop(c.req.param('id'))) return c.json({ error: 'Cette exécution est terminée.' }, 409);
     return c.json({ accepted: true }, 202);
+  });
+
+  app.post('/api/runs/:id/approve', async (c) => {
+    if (!stop.safeParse(await c.req.json().catch(() => null)).success) {
+      return c.json({ error: 'L’approbation ne prend aucun paramètre.' }, 400);
+    }
+    try {
+      approveRunPatch(root, store, c.req.param('id'));
+      return c.json({ approved: true }, 200);
+    } catch (error) {
+      if (error instanceof ApprovalConflictError) return c.json({ error: error.message }, 409);
+      return c.json({ error: error instanceof Error ? error.message : 'Approbation impossible.' }, 409);
+    }
+  });
+
+  app.post('/api/runs/:id/reject', async (c) => {
+    if (!stop.safeParse(await c.req.json().catch(() => null)).success) {
+      return c.json({ error: 'Le rejet ne prend aucun paramètre.' }, 400);
+    }
+    try {
+      rejectRunPatch(store, c.req.param('id'));
+      return c.json({ rejected: true }, 200);
+    } catch (error) {
+      return c.json({ error: error instanceof Error ? error.message : 'Rejet impossible.' }, 409);
+    }
   });
 
   app.get('/api/runs/:id/events', (c) => {

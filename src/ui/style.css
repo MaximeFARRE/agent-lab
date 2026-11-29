@@ -438,10 +438,21 @@ svg {
 }
 .badge.cancelling,
 .badge.cancelled,
-.badge.interrupted {
+.badge.interrupted,
+.badge.awaiting_approval {
   background: #332d25;
   border-color: #5d4d39;
   color: var(--amber);
+}
+.approval-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--stroke);
 }
 .live-grid {
   display: grid;

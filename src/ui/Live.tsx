@@ -48,6 +48,7 @@ export function Live({ id, onTerminal }: { id: string; onTerminal: () => void })
   const [stepId, setStepId] = useState<StepId | null>(null);
   const [selected, setSelected] = useState<RunEvent>();
   const [stopping, setStopping] = useState(false);
+  const [deciding, setDeciding] = useState(false);
   const [actionError, setActionError] = useState('');
 
   async function stop() {
@@ -58,6 +59,18 @@ export function Live({ id, onTerminal }: { id: string; onTerminal: () => void })
     } catch (error) {
       setActionError((error as Error).message);
       setStopping(false);
+    }
+  }
+
+  async function decide(action: 'approve' | 'reject') {
+    setDeciding(true);
+    setActionError('');
+    try {
+      await post(`/runs/${id}/${action}`, {});
+      onTerminal();
+    } catch (error) {
+      setActionError((error as Error).message);
+      setDeciding(false);
     }
   }
 
@@ -221,6 +234,22 @@ export function Live({ id, onTerminal }: { id: string; onTerminal: () => void })
               <h4>Diff</h4>
               <pre className="diff">{run.diff}</pre>
             </>
+          )}
+          {run.status === 'awaiting_approval' && run.approval && (
+            <div className="approval-actions">
+              <p>
+                Proposition sur <code>{run.approval.projectId}</code> · <code>{run.approval.targetFile}</code>. Aucune
+                écriture dans le dépôt principal avant votre validation.
+              </p>
+              <div className="run-actions">
+                <button className="primary" disabled={deciding} onClick={() => void decide('approve')}>
+                  <ShieldCheck size={15} /> Approuver et appliquer
+                </button>
+                <button className="stop" disabled={deciding} onClick={() => void decide('reject')}>
+                  <X size={15} /> Rejeter
+                </button>
+              </div>
+            </div>
           )}
         </section>
       )}

@@ -14,7 +14,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:ui": "playwright test",
-    "lint": "tsc --noEmit --noUnusedLocals --noUnusedParameters && biome check src tests scripts/projects.ts scripts/checks/architecture.mjs vite.config.ts vitest.config.ts playwright.config.ts && node --check src/integrations/fixture-tools.mjs && node scripts/checks/architecture.mjs",
+    "lint": "tsc --noEmit --noUnusedLocals --noUnusedParameters && biome check src tests scripts/projects.ts scripts/checks/architecture.mjs vite.config.ts vitest.config.ts playwright.config.ts && node --check src/integrations/fixture-tools.mjs && node --check src/integrations/project-tools.mjs && node scripts/checks/architecture.mjs",
     "format": "biome format --write src tests scripts/projects.ts scripts/checks/architecture.mjs vite.config.ts vitest.config.ts playwright.config.ts",
     "traces:preview": "node scripts/prune-traces.mjs"
   },

@@ -15,7 +15,9 @@ export interface AnalyticsRow {
   stopRequested?: boolean;
 }
 export function summarize(rows: AnalyticsRow[]) {
-  const completed = rows.filter((row) => row.finishedAt && !['running', 'cancelling'].includes(row.status));
+  const completed = rows.filter(
+    (row) => row.finishedAt && !['running', 'cancelling', 'awaiting_approval'].includes(row.status),
+  );
   const succeeded = completed.filter((row) => row.status === 'succeeded').length;
   const duration = completed.map((row) => (Date.parse(row.finishedAt!) - Date.parse(row.startedAt)) / 1000);
   const seconds = duration.every((n) => Number.isFinite(n) && n >= 0) ? duration.reduce((a, b) => a + b, 0) : null;
@@ -38,7 +40,9 @@ export function summarize(rows: AnalyticsRow[]) {
 }
 
 export function summarizeUsage(rows: AnalyticsRow[]) {
-  const completed = rows.filter((row) => row.finishedAt && !['running', 'cancelling'].includes(row.status));
+  const completed = rows.filter(
+    (row) => row.finishedAt && !['running', 'cancelling', 'awaiting_approval'].includes(row.status),
+  );
   const valid =
     completed.length > 0 &&
     completed.every((row) => row.model !== 'Non utilisé') &&
