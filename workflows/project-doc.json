@@ -2,7 +2,7 @@
   "title": "Mettre à jour le README d’un projet",
   "description": "Copie un projet autorisé dans un espace isolé, fait proposer une mise à jour de README.md par Pi sans shell, puis attend votre approbation du diff.",
   "fixture": "project",
-  "agent": "documentation",
+  "agent": "project-documentation",
   "skills": ["documentation-review"],
   "timeoutSeconds": 180,
   "maxAttempts": 1,

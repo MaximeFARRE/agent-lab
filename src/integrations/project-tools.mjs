@@ -4,6 +4,8 @@ import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { createEditToolDefinition, createReadToolDefinition } from '@earendil-works/pi-coding-agent';
 
 const maxFileBytes = 256 * 1024;
+const maxListedFiles = 300;
+const ignoredDirs = new Set(['.git', 'node_modules', 'dist', 'build', 'target', '.venv', '__pycache__']);
 
 export default function projectTools(pi) {
   const cwd = process.cwd();
@@ -20,10 +22,11 @@ export default function projectTools(pi) {
     if (error.code !== 'ENOENT') throw error;
   }
 
-  function resolveInsideWorkspace(inputPath) {
+  function resolveInsideWorkspace(inputPath, allowRoot = false) {
     const resolved = isAbsolute(inputPath) ? resolve(inputPath) : resolve(cwd, inputPath);
-    if (skills.has(resolved)) return resolved;
+    if (!allowRoot && skills.has(resolved)) return resolved;
     const rel = relative(cwd, resolved);
+    if (rel === '' && allowRoot) return resolved;
     if (!rel || rel.startsWith('..') || isAbsolute(rel)) {
       throw new Error('Access denied outside the isolated project workspace.');
     }
@@ -32,6 +35,31 @@ export default function projectTools(pi) {
       throw new Error('Access denied to Git metadata or environment files.');
     }
     return resolved;
+  }
+
+  function walkFiles(baseDir) {
+    const files = [];
+    let truncated = false;
+    function visit(dir) {
+      for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+        if (entry.isSymbolicLink()) continue;
+        if (entry.name.startsWith('.env')) continue;
+        const full = join(dir, entry.name);
+        if (entry.isDirectory()) {
+          if (ignoredDirs.has(entry.name)) continue;
+          visit(full);
+          if (truncated) return;
+        } else if (entry.isFile()) {
+          files.push(relative(cwd, full));
+          if (files.length >= maxListedFiles) {
+            truncated = true;
+            return;
+          }
+        }
+      }
+    }
+    visit(baseDir);
+    return { files, truncated };
   }
 
   async function useFile(path, write, operation) {
@@ -73,6 +101,35 @@ export default function projectTools(pi) {
   });
 
   pi.registerTool({
+    name: 'list_project_files',
+    label: 'list_project_files',
+    description:
+      'List ordinary files inside the isolated project workspace (excluding .git, .env*, symlinks, and build/dependency folders).',
+    parameters: {
+      type: 'object',
+      properties: {
+        directory: {
+          type: 'string',
+          description: 'Optional relative subdirectory inside the workspace (defaults to ".").',
+        },
+      },
+    },
+    executionMode: 'sequential',
+    async execute(_id, input) {
+      const target = resolveInsideWorkspace(
+        typeof input?.directory === 'string' && input.directory ? input.directory : '.',
+        true,
+      );
+      const { files, truncated } = walkFiles(target);
+      const suffix = truncated ? `\n... (truncated at ${maxListedFiles} files)` : '';
+      return {
+        content: [{ type: 'text', text: files.length ? `${files.join('\n')}${suffix}` : '(no files)' }],
+        details: { count: files.length, truncated },
+      };
+    },
+  });
+
+  pi.registerTool({
     ...read,
     name: 'read_project_file',
     executionMode: 'sequential',
@@ -81,6 +138,7 @@ export default function projectTools(pi) {
       return read.execute(id, input, ...args);
     },
   });
+
   pi.registerTool({
     ...edit,
     name: 'edit_readme',

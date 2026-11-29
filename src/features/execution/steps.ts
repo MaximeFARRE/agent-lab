@@ -161,7 +161,7 @@ async function runProjectPiStep(ctx: StepContext, step: StepDefinition) {
     directory: ctx.directory,
     modelId: selectedModel.id,
     extension: 'project-tools.mjs',
-    tools: 'read_project_file,edit_readme',
+    tools: 'list_project_files,read_project_file,edit_readme',
     attempt: 1,
     skillNames: ctx.skills.map((skill) => skill.id),
     instructions: ctx.instructions,
