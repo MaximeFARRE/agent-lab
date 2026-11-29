@@ -9,3 +9,5 @@ python3 scripts/p0/check-sandbox.py
 ```
 
 Elle crée uniquement des fichiers temporaires synthétiques et teste les refus d’accès du profil Pi. Le [périmètre validé](../../docs/AUDIT.md#8-isolation-et-gates--26-novembre-2026) est limité à ces fixtures.
+
+Un essai expérimental du flux documentaire Pi sous Sandbox Runtime est disponible avec `python3 scripts/p0/check-srt-pi.py`. Il requiert l’installation locale P0 de SRT et le serveur Ollama dédié déjà démarré (`npm run model`). Voir les résultats et limites dans [AUDIT.md](../../docs/AUDIT.md#9-essai-sandbox-runtime-et-pi--29-novembre-2026).

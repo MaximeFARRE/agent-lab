@@ -48,16 +48,17 @@ La politique conserve l’historique et les résultats sans limite automatique. 
 
 ## Registre de projets (V0.4 en cours)
 
-Le registre local `data/projects.json`, exclu de Git, conserve des déclarations et non des autorisations effectives. Il ne vérifie ni l'existence du chemin ni la configuration Git. Aucun workflow ne l'utilise encore pour accéder à un projet. Exemple avec un chemin synthétique :
+Le registre local `data/projects.json`, exclu de Git, conserve des déclarations et non des autorisations effectives. La commande facultative `verify` vérifie en lecture seule la racine canonique et la configuration locale du remote `origin`, sans contacter GitHub. Aucun workflow ne l'utilise encore pour accéder à un projet. Exemple avec un chemin synthétique :
 
 ```sh
 printf '%s' '{"id":"fixture","path":"/tmp/fixture","github":"https://github.com/example/fixture.git","permissions":{"read":true,"isolatedWrite":true,"commit":false,"push":false}}' | node scripts/projects.ts save
 node scripts/projects.ts list
 node scripts/projects.ts simulate fixture
+# Pour un vrai dépôt explicitement enregistré : node scripts/projects.ts verify fixture
 node scripts/projects.ts remove fixture
 ```
 
-`save` remplace la déclaration de même identifiant ; `remove` la révoque. Les mises à jour utilisent un verrou local : après un arrêt brutal, vérifier qu’aucune autre commande ne tourne avant de supprimer manuellement `data/projects.json.lock`. Utiliser une URL HTTPS GitHub sans identifiants. La simulation ne lit pas le dépôt, ne contacte aucun remote et n'exécute aucune opération Git. Les permissions déclarées ne débloquent aucune opération : l'isolation complète et le pilote restent à valider. Les workflows existants demeurent limités aux fixtures synthétiques.
+`save` remplace la déclaration de même identifiant ; `remove` la révoque. Les mises à jour utilisent un verrou local : après un arrêt brutal, vérifier qu’aucune autre commande ne tourne avant de supprimer manuellement `data/projects.json.lock`. Utiliser une URL HTTPS GitHub sans identifiants. `verify` exige la permission de lecture, refuse les métadonnées Git indirectes, les inclusions et les réécritures d’URL, et renvoie une empreinte de configuration ; elle ne vérifie pas l’identité du serveur GitHub ni ne débloque les opérations. La simulation ne lit pas le dépôt, ne contacte aucun remote et n'exécute aucune opération Git. Les permissions déclarées ne débloquent aucune opération : l'isolation complète et le pilote restent à valider. Les workflows existants demeurent limités aux fixtures synthétiques.
 
 ## Mesures et statistiques
 

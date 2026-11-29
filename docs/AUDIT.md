@@ -135,3 +135,10 @@ Le prototype P0 (commit `2d8038a`), remplacé par l’application V0.1, a réali
 - Le [profil Seatbelt de Codex](https://github.com/openai/codex/blob/main/codex-rs/sandboxing/src/seatbelt_base_policy.sbpl) et les [recommandations Apple sur App Sandbox](https://developer.apple.com/documentation/security/accessing-files-from-the-macos-app-sandbox) sont des références ; aucun des deux n’a été intégré ni validé pour ce flux.
 
 Les sources des outils, dépendances, modèles et traces restent dans `.local/` et hors Git. Avant d’ouvrir le gate réel : choisir une isolation maintenable restrictive par défaut, démontrer les accès effectifs hors cible, la protection des secrets et des services locaux, la gestion des descendants, de l’annulation et des crashs, et tester le tout de bout en bout. Ne pas ouvrir ce gate par la seule existence d’un worktree ou d’une liste de chemins interdits.
+
+
+## 9. Essai Sandbox Runtime et Pi — 29 novembre 2026
+
+Un essai local sur la fixture documentaire a fait fonctionner Pi 1.6.1 avec Sandbox Runtime 0.0.83, un refus de lecture à la racine assorti d’exceptions système et un serveur Ollama local sur le port 19478. La configuration SRT n’ouvre pas directement tous les ports locaux : la requête HTTP de Node passe par le proxy SRT autorisant uniquement l’adresse et le port du modèle. Il a fallu neutraliser `NO_PROXY` pour cette requête et utiliser l’adresse numérique du proxy, car la tentative directe échouait avec `EPERM` et la résolution de `localhost` était refusée. Les quatre vérifications indépendantes de la fixture ont réussi. Le script expérimental `scripts/p0/check-srt-pi.py` reproduit l’essai avec l’installation P0 locale et le modèle déjà présent.
+
+Cet essai ne valide pas encore la sécurité d’un projet réel : les exceptions système incluent `/opt/homebrew`, le répertoire des dépendances et l’espace de test ; leur contenu et leurs droits n’ont pas été qualifiés pour les données personnelles. Les refus de lecture, écriture, réseau et descendants sous cette configuration complète, l’annulation et les crashs restent à tester. SRT n’est pas intégré au moteur de production ; le gate réel reste fermé.
