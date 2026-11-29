@@ -20,19 +20,15 @@ npm ci --ignore-scripts
 npm run build
 ```
 
-Dans un premier terminal, démarrer une instance Ollama dédiée :
-
-```sh
-npm run model
-```
-
-Dans un deuxième terminal, lancer Agent Lab :
+Lancer Agent Lab dans un seul terminal (supervise automatiquement une instance Ollama isolée sur `127.0.0.1:19478` si aucune n’écoute déjà ; passer `AGENT_LAB_OLLAMA=off` pour désactiver ou lancer `npm run model` séparément) :
 
 ```sh
 npm start
 ```
 
-Ouvrir [Agent Lab](http://127.0.0.1:4173), choisir **Auditer Git** ou **Corriger la documentation**, puis cliquer sur **Lancer**. Dans **Live**, sélectionner une étape ou une trace pour l’inspecter. **Arrêter** interrompt l’exécution active. **History** permet de consulter les exécutions conservées. Arrêter les deux processus avec Ctrl+C dans leurs terminaux respectifs.
+Ouvrir [Agent Lab](http://127.0.0.1:4173), choisir **Auditer Git** ou **Corriger la documentation**, puis cliquer sur **Lancer**. Dans **Live**, sélectionner une étape ou une trace pour l’inspecter. **Arrêter** interrompt l’exécution active. **History** permet de consulter les exécutions conservées. Arrêter avec Ctrl+C.
+
+Les modèles locaux autorisés sont déclarés dans [config/models.json](config/models.json) et sélectionnables par workflow via le champ optionnel `model`.
 
 L’installation initiale des dépendances peut nécessiter Internet. À l’exécution, l’interface est servie localement, Pi dialogue uniquement avec Ollama sur `127.0.0.1:19478`, et la commande de démarrage ne télécharge aucun modèle. Le port `4173` est réservé à Agent Lab. En développement, lancer aussi `npm run dev` et ouvrir [Vite](http://127.0.0.1:5173).
 

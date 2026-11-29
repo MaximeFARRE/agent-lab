@@ -9,12 +9,20 @@ export interface StepDefinition {
   kind?: 'prepare' | 'pi' | 'verify' | 'git';
 }
 
+export interface ModelDefinition {
+  id: string;
+  contextWindow: number;
+  maxTokens: number;
+  reasoning: boolean;
+}
+
 export interface Workflow {
   id: string;
   title: string;
   description: string;
   fixture: 'greeting' | 'git-synthetic';
   agent: string;
+  model?: string;
   timeoutSeconds: number;
   skills?: string[];
   maxAttempts?: number;
@@ -25,6 +33,7 @@ export interface Library {
   workflows: Workflow[];
   agents: { id: string; instructions: string }[];
   skills: { id: string; instructions: string }[];
+  models?: ModelDefinition[];
   fixture: { id: 'greeting'; files: string[] } | null;
   errors: string[];
 }

@@ -1,16 +1,34 @@
 import { lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
+import { defaultModel } from '../../integrations/pi.ts';
 import { fixtureIds, supportsPlan, visibleFixture } from '../../integrations/synthetic.ts';
-import type { Library } from '../../shared/contracts.ts';
+import type { Library, ModelDefinition } from '../../shared/contracts.ts';
 
 export const identifier = z.string().regex(/^[a-z][a-z0-9-]{0,47}$/);
+const modelId = z.string().regex(/^[a-zA-Z0-9._-]+(?::[a-zA-Z0-9._-]+)?$/);
+
+const modelSchema = z.strictObject({
+  id: modelId,
+  contextWindow: z.number().int().min(1024).max(262144),
+  maxTokens: z.number().int().min(64).max(32768),
+  reasoning: z.boolean().default(false),
+});
+
+const modelsConfigSchema = z
+  .strictObject({
+    defaultModel: modelId,
+    models: z.array(modelSchema).min(1).max(32),
+  })
+  .refine((cfg) => new Set(cfg.models.map((m) => m.id)).size === cfg.models.length, 'Modèles dupliqués.')
+  .refine((cfg) => cfg.models.some((m) => m.id === cfg.defaultModel), 'Modèle par défaut introuvable.');
 
 const definition = z.strictObject({
   title: z.string().trim().min(1).max(100),
   description: z.string().trim().min(1).max(500),
   fixture: z.enum(fixtureIds),
   agent: identifier,
+  model: modelId.optional(),
   timeoutSeconds: z.number().int().min(5).max(180),
   skills: z.array(identifier).max(8).default([]),
   maxAttempts: z.number().int().min(1).max(2).default(1),
@@ -27,6 +45,27 @@ const definition = z.strictObject({
     .max(8),
 });
 
+function readModelsConfig(root: string, errors: string[]): { defaultModelId: string; models: ModelDefinition[] } {
+  const path = join(root, 'config/models.json');
+  const stat = lstatSync(path, { throwIfNoEntry: false });
+  if (!stat) return { defaultModelId: defaultModel.id, models: [defaultModel] };
+  try {
+    const parsed = modelsConfigSchema.parse(JSON.parse(readDefinition(path)));
+    return { defaultModelId: parsed.defaultModel, models: parsed.models };
+  } catch (error) {
+    const reason =
+      error instanceof z.ZodError
+        ? error.issues.map((issue) => issue.path.join('.') || 'définition').join(', ')
+        : error instanceof SyntaxError
+          ? 'JSON invalide'
+          : error instanceof Error
+            ? error.message
+            : 'Lecture impossible';
+    errors.push(`config/models.json · ${reason}`);
+    return { defaultModelId: defaultModel.id, models: [defaultModel] };
+  }
+}
+
 function readDefinition(path: string): string {
   const file = lstatSync(path);
   if (!file.isFile() || file.nlink !== 1 || file.size > 8192) {
@@ -36,7 +75,9 @@ function readDefinition(path: string): string {
 }
 
 export function readLibrary(root: string): Library {
-  const library: Library = { agents: [], workflows: [], skills: [], fixture: null, errors: [] };
+  const library: Library = { agents: [], workflows: [], skills: [], models: [], fixture: null, errors: [] };
+  const { defaultModelId, models } = readModelsConfig(root, library.errors);
+  library.models = models;
   try {
     library.fixture = visibleFixture(root);
   } catch {
@@ -86,10 +127,14 @@ export function readLibrary(root: string): Library {
             )
           )
             throw new Error('Combinaison de capacités synthétiques non prise en charge.');
-          if (!data.steps.some((step) => step.kind === 'pi') && (data.skills.length || data.maxAttempts > 1)) {
-            throw new Error('Skills et tentatives réservés aux étapes Pi.');
+          const usesPi = data.steps.some((step) => step.kind === 'pi');
+          if (!usesPi && (data.skills.length || data.maxAttempts > 1 || data.model)) {
+            throw new Error('Skills, modèle et tentatives réservés aux étapes Pi.');
           }
-          library.workflows.push({ id, ...data });
+          if (usesPi && data.model && !models.some((item) => item.id === data.model)) {
+            throw new Error('Modèle introuvable dans config/models.json.');
+          }
+          library.workflows.push({ id, ...data, model: usesPi ? (data.model ?? defaultModelId) : undefined });
         }
       } catch (error) {
         const reason =

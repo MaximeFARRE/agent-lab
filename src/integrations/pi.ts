@@ -1,26 +1,41 @@
 import { spawn } from 'node:child_process';
 import { appendFileSync, closeSync, mkdtempSync, openSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { RunEvent } from '../shared/contracts.ts';
+import type { ModelDefinition, RunEvent } from '../shared/contracts.ts';
 import { asRecord as record } from '../shared/record.ts';
 import { normalizePi } from './pi-events.ts';
 import { proxyWrapper, syntheticSandbox } from './sandbox.ts';
 
-export const model = 'qwen3.5:4b';
+export const defaultModel: ModelDefinition = {
+  id: 'qwen3.5:4b',
+  contextWindow: 8192,
+  maxTokens: 1024,
+  reasoning: false,
+};
+export const model = defaultModel.id;
 export const harness = 'Pi RPC 1.6.1';
 export const endpoint = 'http://127.0.0.1:19478';
 const budget = 8 * 1024 * 1024;
-const modelConfig = {
-  providers: {
-    local: {
-      baseUrl: `${endpoint}/v1`,
-      api: 'openai-completions',
-      apiKey: 'local',
-      models: [{ id: model, contextWindow: 8192, maxTokens: 1024, reasoning: false }],
+export function buildModelsJson(selected: ModelDefinition = defaultModel): string {
+  return JSON.stringify({
+    providers: {
+      local: {
+        baseUrl: `${endpoint}/v1`,
+        api: 'openai-completions',
+        apiKey: 'local',
+        models: [
+          {
+            id: selected.id,
+            contextWindow: selected.contextWindow,
+            maxTokens: selected.maxTokens,
+            reasoning: selected.reasoning,
+          },
+        ],
+      },
     },
-  },
-};
-export const modelsJson = JSON.stringify(modelConfig);
+  });
+}
+export const modelsJson = buildModelsJson(defaultModel);
 export const settingsJson = JSON.stringify({ retry: { enabled: false }, compaction: { enabled: false } });
 export const minimalEnv = (home: string) => ({
   HOME: home,
@@ -33,6 +48,7 @@ interface PiRun {
   root: string;
   directory: string;
   instructions: string;
+  modelId?: string;
   attempt?: number;
   skillNames?: string[];
   signal: AbortSignal;
@@ -43,6 +59,7 @@ export async function runPi({
   root,
   directory,
   instructions,
+  modelId = model,
   attempt = 1,
   skillNames = [],
   signal,
@@ -51,14 +68,14 @@ export async function runPi({
   signal.throwIfAborted();
   const runtime = mkdtempSync('/private/tmp/agent-lab-srt-');
   try {
-    await runPiInSandbox({ root, directory, instructions, attempt, skillNames, signal, event }, runtime);
+    await runPiInSandbox({ root, directory, instructions, modelId, attempt, skillNames, signal, event }, runtime);
   } finally {
     rmSync(runtime, { recursive: true, force: true });
   }
 }
 
 async function runPiInSandbox(
-  { root, directory, instructions, attempt = 1, skillNames = [], signal, event }: PiRun,
+  { root, directory, instructions, modelId = model, attempt = 1, skillNames = [], signal, event }: PiRun,
   runtime: string,
 ) {
   const cwd = join(directory, 'repo');
@@ -81,7 +98,7 @@ async function runPiInSandbox(
     '--provider',
     'local',
     '--model',
-    model,
+    modelId,
     '--mode',
     'rpc',
     '--no-session',

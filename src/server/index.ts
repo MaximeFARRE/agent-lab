@@ -7,6 +7,7 @@ import { serveStatic } from '@hono/node-server/serve-static';
 import { Store } from '../db/store.ts';
 import { Execution, localDirectory } from '../features/execution/execution.ts';
 import { MacMonitor } from '../integrations/macmon.ts';
+import { OllamaSupervisor } from '../integrations/ollama-supervisor.ts';
 import { createApp } from './app.ts';
 
 if (process.platform !== 'darwin' || !existsSync('/usr/bin/sandbox-exec')) {
@@ -40,6 +41,8 @@ server.listen(4173, '127.0.0.1', () => {
     const execution = new Execution(root, store);
     const monitor = new MacMonitor(root);
     monitor.start();
+    const ollama = new OllamaSupervisor(root);
+    void ollama.start();
     const app = createApp(root, store, execution, shutdown.signal, monitor);
     const dist = join(root, 'dist');
     app.get('/assets/*', serveStatic({ root: dist }));
@@ -58,6 +61,7 @@ server.listen(4173, '127.0.0.1', () => {
       server.close();
       server.closeAllConnections();
       await execution.close();
+      await ollama.close();
       store.close();
     };
     process.on('SIGINT', () => void stop());

@@ -1,9 +1,9 @@
 import { join } from 'node:path';
 import type { Store } from '../../db/store.ts';
 import { inspectGitStatus } from '../../integrations/git-guardian.ts';
-import { endpoint, model, runPi } from '../../integrations/pi.ts';
+import { buildModelsJson, defaultModel, endpoint, runPi } from '../../integrations/pi.ts';
 import { evaluateDocumentation, prepareSynthetic } from '../../integrations/synthetic.ts';
-import type { StepDefinition, Workflow } from '../../shared/contracts.ts';
+import type { ModelDefinition, StepDefinition, Workflow } from '../../shared/contracts.ts';
 
 export interface StepContext {
   root: string;
@@ -11,6 +11,7 @@ export interface StepContext {
   runId: string;
   directory: string;
   workflow: Workflow;
+  modelConfig: ModelDefinition;
   instructions: string;
   skills: { id: string; instructions: string }[];
   signal: AbortSignal;
@@ -19,9 +20,10 @@ export interface StepContext {
 const retryInstructionSuffix = 'The independent verification failed. Recheck the fixture and correct only README.md.';
 
 async function runPiStep(ctx: StepContext, step: StepDefinition) {
+  const selectedModel = ctx.modelConfig ?? defaultModel;
   const availability = await fetch(`${endpoint}/api/show`, {
     method: 'POST',
-    body: JSON.stringify({ model }),
+    body: JSON.stringify({ model: selectedModel.id }),
     headers: { 'Content-Type': 'application/json' },
     signal: AbortSignal.any([ctx.signal, AbortSignal.timeout(3000)]),
     redirect: 'error',
@@ -37,6 +39,7 @@ async function runPiStep(ctx: StepContext, step: StepDefinition) {
     await runPi({
       root: ctx.root,
       directory: ctx.directory,
+      modelId: selectedModel.id,
       attempt,
       skillNames: ctx.skills.map((skill) => skill.id),
       instructions: attempt === 1 ? ctx.instructions : `${ctx.instructions}\n\n${retryInstructionSuffix}`,
@@ -73,7 +76,13 @@ async function runSyntheticGitStep(ctx: StepContext, step: StepDefinition) {
 export async function executeStep(ctx: StepContext, step: StepDefinition) {
   switch (step.kind) {
     case 'prepare':
-      await prepareSynthetic(ctx.root, ctx.directory, ctx.workflow.fixture, ctx.signal);
+      await prepareSynthetic(
+        ctx.root,
+        ctx.directory,
+        ctx.workflow.fixture,
+        ctx.signal,
+        buildModelsJson(ctx.modelConfig),
+      );
       return;
     case 'pi':
       await runPiStep(ctx, step);

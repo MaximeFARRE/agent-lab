@@ -1,0 +1,11 @@
+{
+  "defaultModel": "qwen3.5:4b",
+  "models": [
+    {
+      "id": "qwen3.5:4b",
+      "contextWindow": 8192,
+      "maxTokens": 1024,
+      "reasoning": false
+    }
+  ]
+}

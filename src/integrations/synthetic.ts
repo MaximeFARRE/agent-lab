@@ -15,14 +15,20 @@ export function visibleFixture(root: string) {
   return { id: 'greeting' as const, files: readGreeting(root).map(({ name }) => name) };
 }
 
-export async function prepareSynthetic(root: string, directory: string, fixture: FixtureId, signal: AbortSignal) {
+export async function prepareSynthetic(
+  root: string,
+  directory: string,
+  fixture: FixtureId,
+  signal: AbortSignal,
+  modelsConfigJson = modelsJson,
+) {
   if (fixture === 'greeting') {
     for (const { name, bytes } of readGreeting(root)) {
       writeFileSync(join(directory, 'repo', name), bytes, { flag: 'wx', mode: 0o600 });
     }
     const agent = join(directory, 'agent');
     copyFileSync(join(root, 'src/integrations/fixture-tools.mjs'), join(agent, 'fixture-tools.mjs'));
-    writeFileSync(join(agent, 'models.json'), modelsJson, { flag: 'wx', mode: 0o400 });
+    writeFileSync(join(agent, 'models.json'), modelsConfigJson, { flag: 'wx', mode: 0o400 });
     writeFileSync(join(agent, 'settings.json'), settingsJson, { flag: 'wx', mode: 0o600 });
   } else {
     await exec('/bin/sh', [join(root, 'scripts/create-smoke-fixture.sh'), join(directory, 'synthetic')], {

@@ -301,6 +301,22 @@ export function App() {
                   ))}
                   {library && !library.skills.length && <p className="panel-padding">Aucun skill enregistré.</p>}
                 </section>
+                {library?.models && library.models.length > 0 && (
+                  <section className="panel">
+                    <div className="panel-heading">
+                      <Layers3 size={18} />
+                      <h2>Modèles locaux</h2>
+                    </div>
+                    {library.models.map((item) => (
+                      <div className="definition" key={item.id}>
+                        <strong>{item.id}</strong>
+                        <p>
+                          Contexte {item.contextWindow} · Sortie max {item.maxTokens}
+                        </p>
+                      </div>
+                    ))}
+                  </section>
+                )}
                 <section className="panel">
                   <div className="panel-heading">
                     <ShieldCheck size={18} />

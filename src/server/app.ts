@@ -94,7 +94,8 @@ export function createApp(
       agent.instructions,
       ...selected.map((skill) => `Skill ${skill.id}:\n${skill.instructions}`),
     ].join('\n\n');
-    const id = execution.start(workflow, instructions, selected);
+    const modelConfig = workflow.model ? library.models?.find((item) => item.id === workflow.model) : undefined;
+    const id = execution.start(workflow, instructions, selected, modelConfig);
     if (!id) return c.json({ error: 'Une exécution est déjà active ou le serveur s’arrête.' }, 409);
     return c.json({ id }, 201);
   });

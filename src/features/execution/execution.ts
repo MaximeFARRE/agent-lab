@@ -4,8 +4,8 @@ import { lstatSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { Store } from '../../db/store.ts';
-import { harness, model, modelsJson, settingsJson } from '../../integrations/pi.ts';
-import type { Workflow } from '../../shared/contracts.ts';
+import { buildModelsJson, defaultModel, harness, settingsJson } from '../../integrations/pi.ts';
+import type { ModelDefinition, Workflow } from '../../shared/contracts.ts';
 import { executeStep } from './steps.ts';
 
 const inputs = [
@@ -37,6 +37,12 @@ export function localDirectory(path: string) {
   if (!lstatSync(path).isDirectory()) throw new Error('Un répertoire local sans lien symbolique est requis.');
 }
 
+function ollamaManifestPath(modelId: string): string | null {
+  const [name, tag = 'latest'] = modelId.split(':');
+  if (!/^[a-zA-Z0-9._-]+$/.test(name) || !/^[a-zA-Z0-9._-]+$/.test(tag)) return null;
+  return join(homedir(), '.ollama/models/manifests/registry.ollama.ai/library', name, tag);
+}
+
 export class Execution {
   private active?: { id: string; controller: AbortController; done: Promise<void> };
   private closing = false;
@@ -61,7 +67,12 @@ export class Execution {
     }
   }
 
-  start(workflow: Workflow, instructions: string, skills: { id: string; instructions: string }[] = []) {
+  start(
+    workflow: Workflow,
+    instructions: string,
+    skills: { id: string; instructions: string }[] = [],
+    modelConfig: ModelDefinition = defaultModel,
+  ) {
     if (this.active || this.closing) return undefined;
     if (
       skills.length !== (workflow.skills?.length ?? 0) ||
@@ -70,6 +81,7 @@ export class Execution {
       throw new Error('Les skills sélectionnés ne correspondent pas au workflow.');
     }
     const usesPi = workflow.steps.some((step) => step.kind === 'pi');
+    const selectedModelsJson = buildModelsJson(modelConfig);
     const hashes = Object.fromEntries(
       inputs.map((path) => [
         path,
@@ -81,10 +93,12 @@ export class Execution {
     let modelManifestSha256: string | null = null;
     if (usesPi) {
       try {
-        const manifest = join(homedir(), '.ollama/models/manifests/registry.ollama.ai/library/qwen3.5/4b');
-        const stat = lstatSync(manifest);
-        if (stat.isFile() && stat.size <= 65536) {
-          modelManifestSha256 = createHash('sha256').update(readFileSync(manifest)).digest('hex');
+        const manifest = ollamaManifestPath(modelConfig.id);
+        if (manifest) {
+          const stat = lstatSync(manifest);
+          if (stat.isFile() && stat.size <= 65536) {
+            modelManifestSha256 = createHash('sha256').update(readFileSync(manifest)).digest('hex');
+          }
         }
       } catch {
         /* The model identity is unavailable, never fabricate it. */
@@ -92,7 +106,7 @@ export class Execution {
     }
     const provenance = { node: process.version, modelManifestSha256, files: hashes };
     const fingerprint = createHash('sha256').update(
-      JSON.stringify({ workflow, instructions, modelsJson, settingsJson, provenance }),
+      JSON.stringify({ workflow, instructions, modelsJson: selectedModelsJson, settingsJson, provenance }),
     );
     const id = randomUUID();
     this.store.create({
@@ -102,12 +116,12 @@ export class Execution {
       revision: this.revision(),
       fingerprint: fingerprint.digest('hex'),
       harness: usesPi ? harness : 'Git déterministe',
-      model: usesPi ? model : 'Non utilisé',
+      model: usesPi ? modelConfig.id : 'Non utilisé',
       provenance,
     });
     const controller = new AbortController();
     const done = Promise.resolve()
-      .then(() => this.run(id, workflow, instructions, skills, controller))
+      .then(() => this.run(id, workflow, instructions, skills, modelConfig, controller))
       .finally(() => {
         this.active = undefined;
       });
@@ -132,6 +146,7 @@ export class Execution {
     workflow: Workflow,
     instructions: string,
     skills: { id: string; instructions: string }[],
+    modelConfig: ModelDefinition,
     controller: AbortController,
   ) {
     const signal = controller.signal;
@@ -155,7 +170,17 @@ export class Execution {
           writeFileSync(join(skillDir, 'SKILL.md'), skill.instructions, { flag: 'wx', mode: 0o400 });
         }
       }
-      const ctx = { root: this.root, store: this.store, runId: id, directory, workflow, instructions, skills, signal };
+      const ctx = {
+        root: this.root,
+        store: this.store,
+        runId: id,
+        directory,
+        workflow,
+        modelConfig,
+        instructions,
+        skills,
+        signal,
+      };
       for (const step of workflow.steps) {
         signal.throwIfAborted();
         this.store.step(id, step.id, 'running');
