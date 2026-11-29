@@ -3,8 +3,8 @@ set -eu
 cd "$(dirname "$0")/.."
 ollama=$(command -v ollama)
 model_store="$HOME/.ollama/models"
-if [ ! -f "$model_store/manifests/registry.ollama.ai/library/qwen3.5/4b" ]; then
-  echo 'Le modèle Ollama local qwen3.5:4b doit déjà être installé.' >&2
+if [ ! -d "$model_store/manifests" ]; then
+  echo 'Le magasin local Ollama (~/.ollama/models/manifests) est introuvable.' >&2
   exit 1
 fi
 umask 077

@@ -1,6 +1,12 @@
 {
-  "defaultModel": "qwen3.5:4b",
+  "defaultModel": "bonsai-2.5:27b-q2_0",
   "models": [
+    {
+      "id": "bonsai-2.5:27b-q2_0",
+      "contextWindow": 16384,
+      "maxTokens": 2048,
+      "reasoning": false
+    },
     {
       "id": "qwen3.5:4b",
       "contextWindow": 8192,
