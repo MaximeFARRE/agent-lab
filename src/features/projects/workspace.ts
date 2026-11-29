@@ -1,5 +1,15 @@
 import { execFileSync } from 'node:child_process';
-import { constants, closeSync, fstatSync, lstatSync, mkdirSync, openSync, readSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  closeSync,
+  constants,
+  fstatSync,
+  lstatSync,
+  mkdirSync,
+  openSync,
+  readSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { Project } from './registry.ts';
 import { verifyProject } from './verify.ts';
@@ -8,12 +18,24 @@ import { verifyProject } from './verify.ts';
 export function prepareProjectWorkspace(project: Project, destination: string) {
   if (!project.permissions.isolatedWrite) throw new Error('Écriture isolée non autorisée.');
   const before = verifyProject(project);
-  const git = (args: string[]) => execFileSync('/usr/bin/git', ['-C', before.canonicalPath, '-c', 'core.fsmonitor=false',
-    '-c', 'core.hooksPath=/dev/null', ...args], {
-    env: { HOME: '/dev/null', PATH: '/usr/bin:/bin', LANG: 'C', GIT_CONFIG_NOSYSTEM: '1',
-      GIT_CONFIG_GLOBAL: '/dev/null', GIT_OPTIONAL_LOCKS: '0', GIT_TERMINAL_PROMPT: '0' },
-    timeout: 10000, maxBuffer: 4 * 1024 * 1024,
-  });
+  const git = (args: string[]) =>
+    execFileSync(
+      '/usr/bin/git',
+      ['-C', before.canonicalPath, '-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', ...args],
+      {
+        env: {
+          HOME: '/dev/null',
+          PATH: '/usr/bin:/bin',
+          LANG: 'C',
+          GIT_CONFIG_NOSYSTEM: '1',
+          GIT_CONFIG_GLOBAL: '/dev/null',
+          GIT_OPTIONAL_LOCKS: '0',
+          GIT_TERMINAL_PROMPT: '0',
+        },
+        timeout: 10000,
+        maxBuffer: 4 * 1024 * 1024,
+      },
+    );
   if (git(['ls-files', '--unmerged', '-z']).length) throw new Error('Conflits Git non résolus : préparation refusée.');
   const raw = git(['ls-files', '--cached', '--others', '--exclude-standard', '-z']);
   const names = raw.toString('utf8').split('\0').filter(Boolean);
@@ -26,7 +48,7 @@ export function prepareProjectWorkspace(project: Project, destination: string) {
   try {
     for (const name of new Set(names)) {
       const components = name.split('/');
-      if (components.some(part => !part || part === '.' || part === '..' || part === '.git')) {
+      if (components.some((part) => !part || part === '.' || part === '..' || part === '.git')) {
         throw new Error('Chemin Git non autorisé.');
       }
       let source = before.canonicalPath;
@@ -44,7 +66,13 @@ export function prepareProjectWorkspace(project: Project, destination: string) {
       let bytes: Buffer;
       try {
         const opened = fstatSync(handle);
-        if (!opened.isFile() || opened.nlink !== 1 || opened.ino !== stat.ino || opened.dev !== stat.dev || opened.size > 10 * 1024 * 1024) {
+        if (
+          !opened.isFile() ||
+          opened.nlink !== 1 ||
+          opened.ino !== stat.ino ||
+          opened.dev !== stat.dev ||
+          opened.size > 10 * 1024 * 1024
+        ) {
           throw new Error('Fichier source modifié pendant la copie.');
         }
         const buffer = Buffer.alloc(opened.size + 1);
@@ -56,7 +84,9 @@ export function prepareProjectWorkspace(project: Project, destination: string) {
         }
         if (offset !== opened.size) throw new Error('Fichier source modifié pendant la copie.');
         bytes = buffer.subarray(0, offset);
-      } finally { closeSync(handle); }
+      } finally {
+        closeSync(handle);
+      }
       total += bytes.length;
       if (total > 100 * 1024 * 1024) throw new Error('Espace isolé trop volumineux.');
       const target = join(destination, ...components);
@@ -68,8 +98,13 @@ export function prepareProjectWorkspace(project: Project, destination: string) {
     if (before.canonicalPath !== after.canonicalPath || before.configSha256 !== after.configSha256) {
       throw new Error('Configuration modifiée pendant la copie.');
     }
-    return { files: copied, bytes: total, canonicalPath: before.canonicalPath,
-      configSha256: before.configSha256, containsGitMetadata: false };
+    return {
+      files: copied,
+      bytes: total,
+      canonicalPath: before.canonicalPath,
+      configSha256: before.configSha256,
+      containsGitMetadata: false,
+    };
   } catch (error) {
     rmSync(destination, { recursive: true, force: true });
     throw error;

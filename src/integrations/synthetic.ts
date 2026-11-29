@@ -7,7 +7,7 @@ import { minimalEnv, modelsJson, settingsJson } from './pi.ts';
 
 const exec = promisify(execFile);
 export const fixtureIds = ['greeting', 'git-synthetic'] as const;
-export type FixtureId = typeof fixtureIds[number];
+export type FixtureId = (typeof fixtureIds)[number];
 const plans: Record<FixtureId, string> = { greeting: 'prepare,pi,verify', 'git-synthetic': 'prepare,git' };
 export const supportsPlan = (fixture: FixtureId, kinds: string[]) => plans[fixture] === kinds.join(',');
 
@@ -26,15 +26,20 @@ export async function prepareSynthetic(root: string, directory: string, fixture:
     writeFileSync(join(agent, 'settings.json'), settingsJson, { flag: 'wx', mode: 0o600 });
   } else {
     await exec('/bin/sh', [join(root, 'scripts/create-smoke-fixture.sh'), join(directory, 'synthetic')], {
-      signal, timeout: 10000, maxBuffer: 8192, env: minimalEnv(join(directory, 'tmp')),
+      signal,
+      timeout: 10000,
+      maxBuffer: 8192,
+      env: minimalEnv(join(directory, 'tmp')),
     });
   }
 }
 
 export async function evaluateDocumentation(root: string, directory: string, signal: AbortSignal) {
-  const { stdout } = await exec('/usr/bin/python3', [
-    join(root, 'scripts/evaluate-p0-documentation.py'), join(directory, 'repo'),
-  ], { signal, timeout: 8000, maxBuffer: 8192, env: minimalEnv(join(directory, 'tmp')) }).catch((error) => {
+  const { stdout } = await exec(
+    '/usr/bin/python3',
+    [join(root, 'scripts/evaluate-p0-documentation.py'), join(directory, 'repo')],
+    { signal, timeout: 8000, maxBuffer: 8192, env: minimalEnv(join(directory, 'tmp')) },
+  ).catch((error) => {
     if (typeof error.stdout === 'string' && error.stdout.trim()) return { stdout: error.stdout };
     throw error;
   });
@@ -45,8 +50,11 @@ export async function evaluateDocumentation(root: string, directory: string, sig
   const file = lstatSync(target, { throwIfNoEntry: false });
   if (file?.isFile() && file.nlink === 1 && file.size <= 4096) {
     readGreeting(root);
-    const result = await exec('/usr/bin/diff', ['-u', '-L', 'avant/README.md', '-L', 'apres/README.md',
-      join(root, 'fixtures/greeting/README.md'), target], { signal, timeout: 5000, maxBuffer: 16384 }).catch((error) => {
+    const result = await exec(
+      '/usr/bin/diff',
+      ['-u', '-L', 'avant/README.md', '-L', 'apres/README.md', join(root, 'fixtures/greeting/README.md'), target],
+      { signal, timeout: 5000, maxBuffer: 16384 },
+    ).catch((error) => {
       if (error.code === 1 && typeof error.stdout === 'string') return { stdout: error.stdout };
       throw error;
     });

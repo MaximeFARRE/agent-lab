@@ -1,10 +1,10 @@
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { randomUUID } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
+import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
 import { Store } from '../src/db/store.ts';
 import { readLibrary } from '../src/features/registry/registry.ts';
@@ -19,9 +19,18 @@ it('prévisualise puis supprime uniquement les anciennes traces ordinaires', () 
     const path = join(temp, 'data/agent-lab.sqlite');
     const store = new Store(path);
     const workflow = readLibrary(root).workflows.find((item) => item.id === 'greeting-doc')!;
-    const old = randomUUID(), recent = randomUUID();
+    const old = randomUUID(),
+      recent = randomUUID();
     for (const id of [old, recent]) {
-      store.create({ id, workflow, agentInstructions: 'fixture', revision: null, fingerprint: 'x', model: 'x', harness: 'x' });
+      store.create({
+        id,
+        workflow,
+        agentInstructions: 'fixture',
+        revision: null,
+        fingerprint: 'x',
+        model: 'x',
+        harness: 'x',
+      });
       store.finish(id, 'succeeded');
       mkdirSync(join(temp, 'data/runs', id));
       writeFileSync(join(temp, 'data/runs', id, 'pi.jsonl'), 'synthetic');
@@ -40,5 +49,7 @@ it('prévisualise puis supprime uniquement les anciennes traces ordinaires', () 
     expect(existsSync(join(temp, 'data/runs', old, 'pi.jsonl'))).toBe(false);
     expect(existsSync(join(temp, 'data/runs', old, 'result.txt'))).toBe(true);
     expect(existsSync(join(temp, 'data/runs', recent, 'pi.jsonl'))).toBe(true);
-  } finally { rmSync(temp, { recursive: true, force: true }); }
+  } finally {
+    rmSync(temp, { recursive: true, force: true });
+  }
 });

@@ -27,37 +27,47 @@ export default function fixtureTools(pi) {
     const handle = await open(path, flags);
     try {
       const stat = await handle.stat();
-      if (!stat.isFile() || stat.nlink !== 1 || stat.size > (skills.has(path) ? 8192 : 4096)) throw new Error('Invalid fixture file.');
+      if (!stat.isFile() || stat.nlink !== 1 || stat.size > (skills.has(path) ? 8192 : 4096))
+        throw new Error('Invalid fixture file.');
       return await operation(handle);
     } finally {
       await handle.close();
     }
   }
 
-  const read = createReadToolDefinition(cwd, { operations: {
-    access: (path) => useFile(path, false, () => {}),
-    readFile: (path) => useFile(path, false, (file) => file.readFile()),
-  } });
-  const edit = createEditToolDefinition(cwd, { operations: {
-    access: (path) => useFile(path, true, () => {}),
-    readFile: (path) => useFile(path, false, (file) => file.readFile()),
-    async writeFile(path, content) {
-      if (Buffer.byteLength(content) > 4096) throw new Error('Fixture output exceeds 4 KiB.');
-      await useFile(path, true, async (file) => {
-        await file.truncate(0);
-        await file.writeFile(content, 'utf8');
-      });
+  const read = createReadToolDefinition(cwd, {
+    operations: {
+      access: (path) => useFile(path, false, () => {}),
+      readFile: (path) => useFile(path, false, (file) => file.readFile()),
     },
-  } });
+  });
+  const edit = createEditToolDefinition(cwd, {
+    operations: {
+      access: (path) => useFile(path, true, () => {}),
+      readFile: (path) => useFile(path, false, (file) => file.readFile()),
+      async writeFile(path, content) {
+        if (Buffer.byteLength(content) > 4096) throw new Error('Fixture output exceeds 4 KiB.');
+        await useFile(path, true, async (file) => {
+          await file.truncate(0);
+          await file.writeFile(content, 'utf8');
+        });
+      },
+    },
+  });
   pi.registerTool({
-    ...read, name: 'read_fixture', executionMode: 'sequential',
+    ...read,
+    name: 'read_fixture',
+    executionMode: 'sequential',
     execute(id, input, ...args) {
-      if (!['README.md', 'greet.sh'].includes(input.path) && !skills.has(input.path)) throw new Error('Use a fixture file or a selected skill.');
+      if (!['README.md', 'greet.sh'].includes(input.path) && !skills.has(input.path))
+        throw new Error('Use a fixture file or a selected skill.');
       return read.execute(id, input, ...args);
     },
   });
   pi.registerTool({
-    ...edit, name: 'edit_fixture', executionMode: 'sequential',
+    ...edit,
+    name: 'edit_fixture',
+    executionMode: 'sequential',
     execute(id, input, ...args) {
       if (input.path !== 'README.md') throw new Error('Only README.md can be edited in the fixture.');
       return edit.execute(id, input, ...args);

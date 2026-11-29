@@ -14,8 +14,14 @@ it('inspecte une fixture Git créée localement et détecte une modification non
     execFileSync('/bin/sh', [script, fixture], { env: { HOME: temp, PATH: '/usr/bin:/bin' }, stdio: 'ignore' });
     const repo = join(fixture, 'repo');
     const inspect = () => inspectGitStatus(repo, temp, new AbortController().signal);
-    expect(await inspect()).toEqual({ branch: 'main', upstream: 'origin/main', ahead: 1, behind: 0,
-      dirty: false, remoteFreshness: 'last-local-fetch' });
+    expect(await inspect()).toEqual({
+      branch: 'main',
+      upstream: 'origin/main',
+      ahead: 1,
+      behind: 0,
+      dirty: false,
+      remoteFreshness: 'last-local-fetch',
+    });
     writeFileSync(join(repo, 'untracked.txt'), 'synthetic');
     expect((await inspect()).dirty).toBe(true);
   } finally {

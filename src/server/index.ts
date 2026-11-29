@@ -6,8 +6,8 @@ import { getRequestListener } from '@hono/node-server';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Store } from '../db/store.ts';
 import { Execution, localDirectory } from '../features/execution/execution.ts';
-import { createApp } from './app.ts';
 import { MacMonitor } from '../integrations/macmon.ts';
+import { createApp } from './app.ts';
 
 if (process.platform !== 'darwin' || !existsSync('/usr/bin/sandbox-exec')) {
   throw new Error('Agent Lab requiert macOS et sandbox-exec.');

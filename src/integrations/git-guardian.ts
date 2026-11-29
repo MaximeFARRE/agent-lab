@@ -14,12 +14,36 @@ export interface GitReport {
 
 /** Fixed, read-only local Git status; callers must authorize and validate the repository. */
 export async function inspectGitStatus(repo: string, home: string, signal: AbortSignal): Promise<GitReport> {
-  const { stdout } = await exec('/usr/bin/git', ['-C', repo, '-c', 'core.fsmonitor=false',
-    '-c', 'core.hooksPath=/dev/null', 'status', '--porcelain=v2', '--branch', '--untracked-files=normal', '--ignore-submodules=all'], {
-    signal, timeout: 5000, maxBuffer: 65536,
-    env: { HOME: home, PATH: '/usr/bin:/bin', LANG: 'C', GIT_CONFIG_NOSYSTEM: '1',
-      GIT_CONFIG_GLOBAL: '/dev/null', GIT_OPTIONAL_LOCKS: '0', GIT_ALLOW_PROTOCOL: 'file' },
-  });
+  const { stdout } = await exec(
+    '/usr/bin/git',
+    [
+      '-C',
+      repo,
+      '-c',
+      'core.fsmonitor=false',
+      '-c',
+      'core.hooksPath=/dev/null',
+      'status',
+      '--porcelain=v2',
+      '--branch',
+      '--untracked-files=normal',
+      '--ignore-submodules=all',
+    ],
+    {
+      signal,
+      timeout: 5000,
+      maxBuffer: 65536,
+      env: {
+        HOME: home,
+        PATH: '/usr/bin:/bin',
+        LANG: 'C',
+        GIT_CONFIG_NOSYSTEM: '1',
+        GIT_CONFIG_GLOBAL: '/dev/null',
+        GIT_OPTIONAL_LOCKS: '0',
+        GIT_ALLOW_PROTOCOL: 'file',
+      },
+    },
+  );
   let branch: string | null = null;
   let upstream: string | null = null;
   let ahead: number | null = null;
@@ -31,7 +55,8 @@ export async function inspectGitStatus(repo: string, home: string, signal: Abort
     else if (line.startsWith('# branch.ab ')) {
       const match = /^# branch\.ab \+(\d+) -(\d+)$/.exec(line);
       if (!match) throw new Error('Statut Git synthétique invalide.');
-      ahead = Number(match[1]); behind = Number(match[2]);
+      ahead = Number(match[1]);
+      behind = Number(match[2]);
     } else if (line && !line.startsWith('# ')) dirty = true;
   }
   return { branch, upstream, ahead, behind, dirty, remoteFreshness: 'last-local-fetch' };

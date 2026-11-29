@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { isActive } from '../shared/contracts.ts';
 import type { Run, RunEvent, RunSummary } from '../shared/contracts.ts';
+import { isActive } from '../shared/contracts.ts';
 
 export type Page<T> = { items: T[]; more: boolean };
 
@@ -14,8 +14,10 @@ export async function api<T>(path: string, options?: RequestInit): Promise<T> {
     throw new Error('Réponse locale invalide.');
   }
   if (!response.ok) {
-    const message = data && typeof data === 'object' && 'error' in data && typeof data.error === 'string'
-      ? data.error : 'Le serveur local est indisponible.';
+    const message =
+      data && typeof data === 'object' && 'error' in data && typeof data.error === 'string'
+        ? data.error
+        : 'Le serveur local est indisponible.';
     throw new Error(message);
   }
   return data as T;
@@ -133,7 +135,9 @@ export function useRun(id: string | null, onTerminal: () => void) {
     olderAbort.current = controller;
     setLoadingOlder(true);
     try {
-      const page = await api<Page<RunEvent>>(`/runs/${id}/events?before=${events[0].sequence}`, { signal: controller.signal });
+      const page = await api<Page<RunEvent>>(`/runs/${id}/events?before=${events[0].sequence}`, {
+        signal: controller.signal,
+      });
       if (!controller.signal.aborted && page.items.length) setOlder(page);
     } catch (error) {
       if (!controller.signal.aborted) setError((error as Error).message);
@@ -143,6 +147,15 @@ export function useRun(id: string | null, onTerminal: () => void) {
   }
 
   const page = older ?? recent;
-  return { run, events: page.items, more: page.more, connection, error, loadOlder, loadingOlder,
-    showingOlder: older !== null, showRecent: () => setOlder(null) };
+  return {
+    run,
+    events: page.items,
+    more: page.more,
+    connection,
+    error,
+    loadOlder,
+    loadingOlder,
+    showingOlder: older !== null,
+    showRecent: () => setOlder(null),
+  };
 }

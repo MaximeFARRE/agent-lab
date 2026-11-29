@@ -7,13 +7,20 @@ import { readProjects, removeProject, saveProject, simulateProject } from '../sr
 it('enregistre les permissions et simule sans accéder au dépôt ni au réseau', () => {
   const dir = mkdtempSync(join(tmpdir(), 'agent-lab-projects-'));
   const file = join(dir, 'registry.json');
-  const project = { id: 'fixture', path: '/synthetic/absent', github: 'https://github.com/example/fixture.git',
-    permissions: { read: true, isolatedWrite: true, commit: false, push: false } };
+  const project = {
+    id: 'fixture',
+    path: '/synthetic/absent',
+    github: 'https://github.com/example/fixture.git',
+    permissions: { read: true, isolatedWrite: true, commit: false, push: false },
+  };
   try {
     saveProject(file, project);
     expect(readProjects(file)).toEqual([project]);
     expect(statSync(file).mode & 0o777).toBe(0o600);
-    expect(simulateProject(readProjects(file)[0])).toMatchObject({ operationsExecuted: false, repositoryInspected: false });
+    expect(simulateProject(readProjects(file)[0])).toMatchObject({
+      operationsExecuted: false,
+      repositoryInspected: false,
+    });
     expect(() => saveProject(file, { ...project, id: 'other' })).toThrow();
     expect(() => saveProject(file, { ...project, path: '/synthetic/absent/' })).toThrow();
     expect(() => saveProject(file, { ...project, path: '/synthetic/bad\0path' })).toThrow();
@@ -32,5 +39,7 @@ it('enregistre les permissions et simule sans accéder au dépôt ni au réseau'
     removeProject(file, 'fixture');
     expect(readProjects(file)).toEqual([]);
     expect(() => removeProject(file, 'fixture')).toThrow('Projet inconnu');
-  } finally { rmSync(dir, { recursive: true, force: true }); }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

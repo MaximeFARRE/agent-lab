@@ -6,20 +6,35 @@ import type { Store } from '../db/store.ts';
 import type { Execution } from '../features/execution/execution.ts';
 import { identifier, readLibrary } from '../features/registry/registry.ts';
 import type { MacMonitor } from '../integrations/macmon.ts';
-import { processMetrics } from '../integrations/processes.ts';
 import { ollamaStatus } from '../integrations/ollama-status.ts';
+import { processMetrics } from '../integrations/processes.ts';
 
 const browserOrigins = new Set(['http://127.0.0.1:4173', 'http://127.0.0.1:5173']);
 const hosts = new Set(['127.0.0.1:4173', '127.0.0.1:5173']);
 const limit = 75;
-const cursor = z.string().regex(/^\d{1,16}$/).transform(Number).pipe(z.number().int().nonnegative());
+const cursor = z
+  .string()
+  .regex(/^\d{1,16}$/)
+  .transform(Number)
+  .pipe(z.number().int().nonnegative());
 const runId = z.uuid();
 const launch = z.strictObject({ workflowId: identifier });
 const stop = z.strictObject({});
 
-export function createApp(root: string, store: Store, execution: Execution, shutdown: AbortSignal, monitor?: MacMonitor) {
+export function createApp(
+  root: string,
+  store: Store,
+  execution: Execution,
+  shutdown: AbortSignal,
+  monitor?: MacMonitor,
+) {
   const app = new Hono();
-  let systemCache: { until: number; promise: Promise<[Awaited<ReturnType<typeof processMetrics>>, Awaited<ReturnType<typeof ollamaStatus>>]> } | undefined;
+  let systemCache:
+    | {
+        until: number;
+        promise: Promise<[Awaited<ReturnType<typeof processMetrics>>, Awaited<ReturnType<typeof ollamaStatus>>]>;
+      }
+    | undefined;
 
   app.use('*', async (c, next) => {
     const host = c.req.header('Host');
@@ -51,7 +66,11 @@ export function createApp(root: string, store: Store, execution: Execution, shut
       systemCache = { until: Date.now() + 3000, promise: Promise.all([processMetrics(), ollamaStatus()]) };
     }
     const [processes, ollama] = await systemCache.promise;
-    return c.json({ ...(monitor?.current() ?? { sample: null, error: 'Collecteur indisponible', intervalSeconds: 5 }), processes, ollama });
+    return c.json({
+      ...(monitor?.current() ?? { sample: null, error: 'Collecteur indisponible', intervalSeconds: 5 }),
+      processes,
+      ollama,
+    });
   });
   app.get('/api/analytics', (c) => c.json({ items: store.analytics(), limit: 500 }));
   app.get('/api/runs', (c) => {
@@ -67,10 +86,14 @@ export function createApp(root: string, store: Store, execution: Execution, shut
     const library = readLibrary(root);
     const workflow = library.workflows.find(({ id }) => id === result.data.workflowId);
     if (!workflow) return c.json({ error: 'Workflow synthétique introuvable.' }, 404);
-    if (workflow.steps.some((step) => step.kind === 'pi') && !library.fixture) return c.json({ error: 'La fixture synthétique est absente ou modifiée.' }, 409);
+    if (workflow.steps.some((step) => step.kind === 'pi') && !library.fixture)
+      return c.json({ error: 'La fixture synthétique est absente ou modifiée.' }, 409);
     const agent = library.agents.find(({ id }) => id === workflow.agent)!;
     const selected = (workflow.skills ?? []).map((id) => library.skills.find((skill) => skill.id === id)!);
-    const instructions = [agent.instructions, ...selected.map((skill) => `Skill ${skill.id}:\n${skill.instructions}`)].join('\n\n');
+    const instructions = [
+      agent.instructions,
+      ...selected.map((skill) => `Skill ${skill.id}:\n${skill.instructions}`),
+    ].join('\n\n');
     const id = execution.start(workflow, instructions, selected);
     if (!id) return c.json({ error: 'Une exécution est déjà active ou le serveur s’arrête.' }, 409);
     return c.json({ id }, 201);

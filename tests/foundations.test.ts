@@ -1,16 +1,16 @@
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Store } from '../src/db/store.ts';
 import { Execution } from '../src/features/execution/execution.ts';
-import { readGreeting } from '../src/integrations/greeting.ts';
-import { normalizePi } from '../src/features/monitoring/pi-events.ts';
 import { readLibrary } from '../src/features/registry/registry.ts';
+import { readGreeting } from '../src/integrations/greeting.ts';
+import { normalizePi } from '../src/integrations/pi-events.ts';
 import { createApp } from '../src/server/app.ts';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -30,7 +30,15 @@ afterEach(() => {
 
 function createRun() {
   const id = randomUUID();
-  store.create({ id, workflow, agentInstructions: 'Synthetic test', revision: null, fingerprint: 'test', harness: 'Pi RPC', model: 'local' });
+  store.create({
+    id,
+    workflow,
+    agentInstructions: 'Synthetic test',
+    revision: null,
+    fingerprint: 'test',
+    harness: 'Pi RPC',
+    model: 'local',
+  });
   return id;
 }
 
@@ -38,18 +46,29 @@ describe('registre synthétique', () => {
   it('découvre un nouveau workflow et écarte les projets, horaires et définitions par lien', () => {
     cpSync(join(root, 'fixtures'), join(directory, 'fixtures'), { recursive: true });
     mkdirSync(join(directory, 'skills/sample'), { recursive: true });
-    writeFileSync(join(directory, 'skills/sample/SKILL.md'), '---\nname: sample\ndescription: Synthetic\n---\nVerify the greeting.');
+    writeFileSync(
+      join(directory, 'skills/sample/SKILL.md'),
+      '---\nname: sample\ndescription: Synthetic\n---\nVerify the greeting.',
+    );
     mkdirSync(join(directory, 'agents'));
     mkdirSync(join(directory, 'workflows'));
     writeFileSync(join(directory, 'agents', 'documentation.md'), 'Synthetic only.');
-    const draft = { title: 'Nouveau workflow', description: 'Synthetic only', agent: 'documentation', fixture: 'greeting', timeoutSeconds: 60, steps: workflow.steps };
+    const draft = {
+      title: 'Nouveau workflow',
+      description: 'Synthetic only',
+      agent: 'documentation',
+      fixture: 'greeting',
+      timeoutSeconds: 60,
+      steps: workflow.steps,
+    };
     for (const [name, definition] of [
       ['new-workflow', draft],
       ['schedule', { ...draft, schedule: '0 3 * * *' }],
       ['project', { ...draft, projectPath: '/synthetic/external' }],
       ['external', { ...draft, fixture: '/synthetic/external' }],
       ['timeout', { ...draft, timeoutSeconds: 181 }],
-    ] as const) writeFileSync(join(directory, 'workflows', name + '.json'), JSON.stringify(definition));
+    ] as const)
+      writeFileSync(join(directory, 'workflows', name + '.json'), JSON.stringify(definition));
     symlinkSync('new-workflow.json', join(directory, 'workflows', 'linked.json'));
 
     const library = readLibrary(directory);
@@ -95,7 +114,10 @@ describe('registre synthétique', () => {
       await assert.rejects(edit('README.md'), /ELOOP/);
     `;
     const probe = spawnSync(process.execPath, ['--input-type=module', '-e', program], {
-      cwd: repo, env: { HOME: directory, PATH: '/usr/bin:/bin' }, encoding: 'utf8', timeout: 5000,
+      cwd: repo,
+      env: { HOME: directory, PATH: '/usr/bin:/bin' },
+      encoding: 'utf8',
+      timeout: 5000,
     });
     expect(probe.status, probe.stderr).toBe(0);
   });
@@ -120,7 +142,10 @@ describe('registre synthétique', () => {
       await assert.rejects(read(${JSON.stringify(other)}), /selected skill/);
     `;
     const probe = spawnSync(process.execPath, ['--input-type=module', '-e', program], {
-      cwd: repo, env: { HOME: directory, PATH: '/usr/bin:/bin', PI_CODING_AGENT_DIR: agent }, encoding: 'utf8', timeout: 5000,
+      cwd: repo,
+      env: { HOME: directory, PATH: '/usr/bin:/bin', PI_CODING_AGENT_DIR: agent },
+      encoding: 'utf8',
+      timeout: 5000,
     });
     expect(probe.status, probe.stderr).toBe(0);
   });
@@ -138,8 +163,15 @@ describe('migration et projection', () => {
   it('corrige la projection des anciens runs Git dont le modèle était étiqueté à tort', () => {
     const git = readLibrary(root).workflows.find((item) => item.id === 'git-guardian')!;
     const id = randomUUID();
-    store.create({ id, workflow: git, agentInstructions: 'fixture', revision: null,
-      fingerprint: 'fixture', model: 'qwen3.5:4b', harness: 'Pi RPC' });
+    store.create({
+      id,
+      workflow: git,
+      agentInstructions: 'fixture',
+      revision: null,
+      fingerprint: 'fixture',
+      model: 'qwen3.5:4b',
+      harness: 'Pi RPC',
+    });
     expect(store.get(id)).toMatchObject({ model: 'Non utilisé', harness: 'Git déterministe' });
     expect(store.analytics()[0]).toMatchObject({ model: 'Non utilisé', harness: 'Git déterministe' });
   });
@@ -162,7 +194,14 @@ describe('migration et projection', () => {
   });
 
   it('supprime le répertoire temporaire après annulation sans supprimer les résultats', async () => {
-    for (const entry of ['fixtures', 'src', 'scripts/p0', 'scripts/evaluate-p0-documentation.py', 'scripts/create-smoke-fixture.sh', 'package-lock.json']) {
+    for (const entry of [
+      'fixtures',
+      'src',
+      'scripts/p0',
+      'scripts/evaluate-p0-documentation.py',
+      'scripts/create-smoke-fixture.sh',
+      'package-lock.json',
+    ]) {
       const destination = join(directory, entry);
       mkdirSync(join(destination, '..'), { recursive: true });
       cpSync(join(root, entry), destination, { recursive: true });
@@ -182,10 +221,18 @@ describe('migration et projection', () => {
     expect(store.get(id)?.attemptCount).toBe(0);
     store.piEvent(id, 1, 'agent.started');
     expect(store.get(id)?.attemptCount).toBe(1);
-    const [done, usage] = normalizePi({ type: 'message_end', message: {
-      role: 'assistant', stopReason: 'stop', content: [{ type: 'thinking', thinking: 'private' }, { type: 'text', text: 'result' }],
-      usage: { input: 7, output: 2, cacheRead: 3, totalTokens: 12 },
-    } });
+    const [done, usage] = normalizePi({
+      type: 'message_end',
+      message: {
+        role: 'assistant',
+        stopReason: 'stop',
+        content: [
+          { type: 'thinking', thinking: 'private' },
+          { type: 'text', text: 'result' },
+        ],
+        usage: { input: 7, output: 2, cacheRead: 3, totalTokens: 12 },
+      },
+    });
     expect(done.payload.text).toBe('result');
     expect(store.get(id)?.usage).toBeNull();
     expect(store.piEvent(id, 19, usage.type, usage.payload)).toBe(true);
@@ -193,17 +240,39 @@ describe('migration et projection', () => {
     store.piEvent(id, 26, usage.type, { input: 8, output: 4, cacheRead: 1, cacheWrite: 0, totalTokens: 13 });
     expect(store.get(id)?.usage).toEqual({ input: 15, output: 6, cacheRead: 4, cacheWrite: null, totalTokens: 25 });
     expect(normalizePi({ type: 'message_update', usage: { input: 123 } })).toEqual([]);
-    expect(normalizePi({ type: 'message_end', message: { role: 'assistant', usage: { totalTokens: 0 } } }))
-      .toHaveLength(1);
+    expect(
+      normalizePi({ type: 'message_end', message: { role: 'assistant', usage: { totalTokens: 0 } } }),
+    ).toHaveLength(1);
   });
 
   it('agrège les vitesses pondérées sans convertir une mesure absente en zéro', () => {
     const id = createRun();
     expect(store.get(id)?.timing.firstTokenLatencyMs).toBeNull();
-    store.piEvent(id, 1, 'model.timing', { firstTokenLatencyMs: 100, generationMs: 1000, outputTokens: 10, tokensPerSecond: 10 });
-    store.piEvent(id, 2, 'model.timing', { firstTokenLatencyMs: 300, generationMs: 3000, outputTokens: 60, tokensPerSecond: 20 });
-    store.piEvent(id, 3, 'model.timing', { firstTokenLatencyMs: null, generationMs: null, outputTokens: null, tokensPerSecond: null });
-    expect(store.get(id)?.timing).toEqual({ samples: 3, latencySamples: 2, speedSamples: 2, firstTokenLatencyMs: 200, tokensPerSecond: 17.5 });
+    store.piEvent(id, 1, 'model.timing', {
+      firstTokenLatencyMs: 100,
+      generationMs: 1000,
+      outputTokens: 10,
+      tokensPerSecond: 10,
+    });
+    store.piEvent(id, 2, 'model.timing', {
+      firstTokenLatencyMs: 300,
+      generationMs: 3000,
+      outputTokens: 60,
+      tokensPerSecond: 20,
+    });
+    store.piEvent(id, 3, 'model.timing', {
+      firstTokenLatencyMs: null,
+      generationMs: null,
+      outputTokens: null,
+      tokensPerSecond: null,
+    });
+    expect(store.get(id)?.timing).toEqual({
+      samples: 3,
+      latencySamples: 2,
+      speedSamples: 2,
+      firstTokenLatencyMs: 200,
+      tokensPerSecond: 17.5,
+    });
   });
 
   it('réconcilie un arrêt inachevé après réouverture et empêche les exécutions concurrentes', () => {
@@ -248,7 +317,9 @@ describe('API locale et flux', () => {
     const start = vi.spyOn(execution, 'start').mockReturnValue('12345678-1234-4123-8123-123456789abc');
     const app = createApp(directory, store, execution, new AbortController().signal);
     const response = await app.request(origin + '/api/runs', {
-      method: 'POST', headers, body: JSON.stringify({ workflowId: 'greeting-doc' }),
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ workflowId: 'greeting-doc' }),
     });
     expect(response.status).toBe(201);
     const instructions = start.mock.calls[0][1];
@@ -259,10 +330,16 @@ describe('API locale et flux', () => {
 
   it('bloque les origines étrangères, les hôtes étrangers, les chemins, commandes et plannings', async () => {
     const app = createApp(root, store, new Execution(root, store), new AbortController().signal);
-    const send = (path: string, body: object, requestHeaders = headers) => app.request(origin + path, {
-      method: 'POST', headers: requestHeaders, body: JSON.stringify(body),
-    });
-    expect((await send('/api/runs', { workflowId: 'greeting-doc' }, { ...headers, Origin: 'https://elsewhere.example' })).status).toBe(403);
+    const send = (path: string, body: object, requestHeaders = headers) =>
+      app.request(origin + path, {
+        method: 'POST',
+        headers: requestHeaders,
+        body: JSON.stringify(body),
+      });
+    expect(
+      (await send('/api/runs', { workflowId: 'greeting-doc' }, { ...headers, Origin: 'https://elsewhere.example' }))
+        .status,
+    ).toBe(403);
     expect((await send('/api/runs', { workflowId: 'greeting-doc' }, { ...headers, Origin: '' })).status).toBe(403);
     expect((await app.request(origin + '/api/library', { headers: { Host: 'elsewhere.example' } })).status).toBe(403);
     expect((await send('/api/runs', { workflowId: 'greeting-doc', command: 'echo ignored' })).status).toBe(400);

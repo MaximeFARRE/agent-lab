@@ -8,19 +8,41 @@ import { verifyProject } from '../src/features/projects/verify.ts';
 
 it('vérifie le dépôt synthétique, la permission et la configuration de origin', () => {
   const path = realpathSync(mkdtempSync(join(tmpdir(), 'agent-lab-verify-')));
-  const git = (...args: string[]) => execFileSync('/usr/bin/git', ['-C', path, ...args],
-    { env: { PATH: '/usr/bin:/bin', HOME: path, GIT_CONFIG_NOSYSTEM: '1' }, stdio: 'ignore' });
+  const git = (...args: string[]) =>
+    execFileSync('/usr/bin/git', ['-C', path, ...args], {
+      env: { PATH: '/usr/bin:/bin', HOME: path, GIT_CONFIG_NOSYSTEM: '1' },
+      stdio: 'ignore',
+    });
   const github = 'https://github.com/example/fixture.git';
-  const project = { id: 'fixture', path, github, permissions: { read: true, isolatedWrite: false, commit: false, push: false } };
+  const project = {
+    id: 'fixture',
+    path,
+    github,
+    permissions: { read: true, isolatedWrite: false, commit: false, push: false },
+  };
   try {
-    git('init'); git('remote', 'add', 'origin', github);
+    git('init');
+    git('remote', 'add', 'origin', github);
     const cli = fileURLToPath(new URL('../scripts/projects.ts', import.meta.url));
-    const command = (args: string[], input?: string) => execFileSync(process.execPath, [cli, ...args],
-      { cwd: path, env: { ...process.env, AGENT_LAB_DATA_DIR: join(path, 'data') }, input, encoding: 'utf8' });
+    const command = (args: string[], input?: string) =>
+      execFileSync(process.execPath, [cli, ...args], {
+        cwd: path,
+        env: { ...process.env, AGENT_LAB_DATA_DIR: join(path, 'data') },
+        input,
+        encoding: 'utf8',
+      });
     command(['save'], JSON.stringify(project));
-    expect(JSON.parse(command(['verify', 'fixture']))).toMatchObject({ canonicalPath: path, realExecutionAllowed: false });
+    expect(JSON.parse(command(['verify', 'fixture']))).toMatchObject({
+      canonicalPath: path,
+      realExecutionAllowed: false,
+    });
     expect(JSON.parse(command(['plan', 'fixture'])).repositoryInspected).toBe(false);
-    expect(JSON.parse(command(['simulate', 'fixture']))).toMatchObject({ mode: 'simulation', repositoryModified: false, networkContacted: false, status: { dirty: true } });
+    expect(JSON.parse(command(['simulate', 'fixture']))).toMatchObject({
+      mode: 'simulation',
+      repositoryModified: false,
+      networkContacted: false,
+      status: { dirty: true },
+    });
     command(['remove', 'fixture']);
     const verified = verifyProject(project);
     expect(verified).toMatchObject({ canonicalPath: path, remote: github, realExecutionAllowed: false });
@@ -40,7 +62,10 @@ it('vérifie le dépôt synthétique, la permission et la configuration de origi
     git('config', '--unset', 'url.https://bad.example/.insteadOf');
     git('config', 'test.marker', 'changed');
     expect(verifyProject(project).configSha256).not.toBe(verified.configSha256);
-    const link = join(path, 'alias'); symlinkSync(path, link);
+    const link = join(path, 'alias');
+    symlinkSync(path, link);
     expect(verifyProject({ ...project, path: link }).canonicalPath).toBe(path);
-  } finally { rmSync(path, { recursive: true, force: true }); }
+  } finally {
+    rmSync(path, { recursive: true, force: true });
+  }
 });

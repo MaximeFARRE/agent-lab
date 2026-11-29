@@ -1,22 +1,32 @@
 import { spawn } from 'node:child_process';
 import { appendFileSync, closeSync, mkdtempSync, openSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { normalizePi, record } from '../features/monitoring/pi-events.ts';
-import { proxyWrapper, syntheticSandbox } from './sandbox.ts';
 import type { RunEvent } from '../shared/contracts.ts';
+import { asRecord as record } from '../shared/record.ts';
+import { normalizePi } from './pi-events.ts';
+import { proxyWrapper, syntheticSandbox } from './sandbox.ts';
 
 export const model = 'qwen3.5:4b';
 export const harness = 'Pi RPC 1.6.1';
 export const endpoint = 'http://127.0.0.1:19478';
 const budget = 8 * 1024 * 1024;
 const modelConfig = {
-  providers: { local: { baseUrl: `${endpoint}/v1`, api: 'openai-completions', apiKey: 'local',
-    models: [{ id: model, contextWindow: 8192, maxTokens: 1024, reasoning: false }] } },
+  providers: {
+    local: {
+      baseUrl: `${endpoint}/v1`,
+      api: 'openai-completions',
+      apiKey: 'local',
+      models: [{ id: model, contextWindow: 8192, maxTokens: 1024, reasoning: false }],
+    },
+  },
 };
 export const modelsJson = JSON.stringify(modelConfig);
 export const settingsJson = JSON.stringify({ retry: { enabled: false }, compaction: { enabled: false } });
 export const minimalEnv = (home: string) => ({
-  HOME: home, TMPDIR: home, PATH: '/usr/bin:/bin:/opt/homebrew/bin', LANG: 'en_US.UTF-8',
+  HOME: home,
+  TMPDIR: home,
+  PATH: '/usr/bin:/bin:/opt/homebrew/bin',
+  LANG: 'en_US.UTF-8',
 });
 
 interface PiRun {
@@ -29,7 +39,15 @@ interface PiRun {
   event: (sequence: number, type: string, payload: RunEvent['payload']) => void;
 }
 
-export async function runPi({ root, directory, instructions, attempt = 1, skillNames = [], signal, event }: PiRun): Promise<void> {
+export async function runPi({
+  root,
+  directory,
+  instructions,
+  attempt = 1,
+  skillNames = [],
+  signal,
+  event,
+}: PiRun): Promise<void> {
   signal.throwIfAborted();
   const runtime = mkdtempSync('/private/tmp/agent-lab-srt-');
   try {
@@ -39,21 +57,49 @@ export async function runPi({ root, directory, instructions, attempt = 1, skillN
   }
 }
 
-async function runPiInSandbox({ root, directory, instructions, attempt = 1, skillNames = [], signal, event }: PiRun, runtime: string) {
+async function runPiInSandbox(
+  { root, directory, instructions, attempt = 1, skillNames = [], signal, event }: PiRun,
+  runtime: string,
+) {
   const cwd = join(directory, 'repo');
   const agent = join(directory, 'agent');
   const scratch = join(directory, 'tmp');
   const dependencies = realpathSync(join(root, 'node_modules'));
   const sandboxSettings = join(directory, 'sandbox-settings.json');
   writeFileSync(sandboxSettings, JSON.stringify(syntheticSandbox(root, directory, runtime)), { mode: 0o600 });
-  const args = [join(dependencies, '@anthropic-ai/sandbox-runtime/dist/cli.js'), '--settings', sandboxSettings,
-    '--', '/bin/sh', '-c', proxyWrapper, 'sh', process.execPath,
+  const args = [
+    join(dependencies, '@anthropic-ai/sandbox-runtime/dist/cli.js'),
+    '--settings',
+    sandboxSettings,
+    '--',
+    '/bin/sh',
+    '-c',
+    proxyWrapper,
+    'sh',
+    process.execPath,
     join(dependencies, '@earendil-works/pi-coding-agent/dist/bundle/cli.js'),
-    '--provider', 'local', '--model', model, '--mode', 'rpc', '--no-session', '--offline',
-    '--no-mcp', '--no-extensions', '--no-skills', '--no-prompt-templates', '--no-context-files',
+    '--provider',
+    'local',
+    '--model',
+    model,
+    '--mode',
+    'rpc',
+    '--no-session',
+    '--offline',
+    '--no-mcp',
+    '--no-extensions',
+    '--no-skills',
+    '--no-prompt-templates',
+    '--no-context-files',
     ...skillNames.flatMap((name) => ['--skill', join(agent, 'skills', name, 'SKILL.md')]),
-    '--extension', join(agent, 'fixture-tools.mjs'), '--no-builtin-tools', '--tools', 'read_fixture,edit_fixture',
-    '--thinking', 'off'];
+    '--extension',
+    join(agent, 'fixture-tools.mjs'),
+    '--no-builtin-tools',
+    '--tools',
+    'read_fixture,edit_fixture',
+    '--thinking',
+    'off',
+  ];
   const suffix = attempt === 1 ? '' : `-${attempt}`;
   const raw = openSync(join(directory, `pi${suffix}.jsonl`), 'wx', 0o600);
   try {
@@ -61,8 +107,17 @@ async function runPiInSandbox({ root, directory, instructions, attempt = 1, skil
     try {
       await new Promise<void>((resolve, reject) => {
         const child = spawn(process.execPath, args, {
-          cwd, detached: true, env: { ...minimalEnv(scratch), TMPDIR: runtime, PI_CODING_AGENT_DIR: agent,
-            PI_OFFLINE: '1', PI_SKIP_VERSION_CHECK: '1', PI_TELEMETRY: '0', NODE_USE_ENV_PROXY: '1' },
+          cwd,
+          detached: true,
+          env: {
+            ...minimalEnv(scratch),
+            TMPDIR: runtime,
+            PI_CODING_AGENT_DIR: agent,
+            PI_OFFLINE: '1',
+            PI_SKIP_VERSION_CHECK: '1',
+            PI_TELEMETRY: '0',
+            NODE_USE_ENV_PROXY: '1',
+          },
         });
         let exitTimer: NodeJS.Timeout | undefined;
         let killTimer: NodeJS.Timeout | undefined;
@@ -139,28 +194,55 @@ async function runPiInSandbox({ root, directory, instructions, attempt = 1, skil
               appendFileSync(raw, line + '\n');
               sequence++;
               const native = record(JSON.parse(line));
-              if (native.type === 'turn_start') { turnStart = performance.now(); turnStartChunk = chunkNumber; firstDelta = undefined; firstDeltaChunk = undefined; }
-              if (native.type === 'message_update' && firstDelta === undefined && turnStart !== undefined &&
-                ['text_delta', 'thinking_delta', 'toolcall_delta'].includes(String(record(native.assistantMessageEvent).type))) {
+              if (native.type === 'turn_start') {
+                turnStart = performance.now();
+                turnStartChunk = chunkNumber;
+                firstDelta = undefined;
+                firstDeltaChunk = undefined;
+              }
+              if (
+                native.type === 'message_update' &&
+                firstDelta === undefined &&
+                turnStart !== undefined &&
+                ['text_delta', 'thinking_delta', 'toolcall_delta'].includes(
+                  String(record(native.assistantMessageEvent).type),
+                )
+              ) {
                 firstDelta = performance.now();
                 firstDeltaChunk = chunkNumber;
               }
               for (const projected of normalizePi(native)) event(sequence, projected.type, projected.payload);
-              if (native.type === 'message_end' && record(native.message).role === 'assistant' && turnStart !== undefined) {
+              if (
+                native.type === 'message_end' &&
+                record(native.message).role === 'assistant' &&
+                turnStart !== undefined
+              ) {
                 const end = performance.now();
                 const rawOutput = record(record(native.message).usage).output;
-                const outputTokens = typeof rawOutput === 'number' && Number.isSafeInteger(rawOutput) && rawOutput > 0 ? rawOutput : null;
-                const generationMs = firstDelta === undefined || firstDeltaChunk === chunkNumber ? null : end - firstDelta;
-                const latency = firstDelta === undefined || turnStartChunk === firstDeltaChunk ? null : firstDelta - turnStart;
-                event(sequence, 'model.timing', { firstTokenLatencyMs: latency,
-                  generationMs, outputTokens, tokensPerSecond: generationMs && outputTokens ? outputTokens * 1000 / generationMs : null });
-                turnStart = undefined; firstDelta = undefined;
+                const outputTokens =
+                  typeof rawOutput === 'number' && Number.isSafeInteger(rawOutput) && rawOutput > 0 ? rawOutput : null;
+                const generationMs =
+                  firstDelta === undefined || firstDeltaChunk === chunkNumber ? null : end - firstDelta;
+                const latency =
+                  firstDelta === undefined || turnStartChunk === firstDeltaChunk ? null : firstDelta - turnStart;
+                event(sequence, 'model.timing', {
+                  firstTokenLatencyMs: latency,
+                  generationMs,
+                  outputTokens,
+                  tokensPerSecond: generationMs && outputTokens ? (outputTokens * 1000) / generationMs : null,
+                });
+                turnStart = undefined;
+                firstDelta = undefined;
               }
               if (native.type === 'response' && native.id === 'skills') {
                 const commands = record(native.data).commands;
-                if (native.success !== true || !Array.isArray(commands)) throw new Error('Inventaire des skills Pi indisponible.');
-                const loaded = commands.map(record).filter((item) => item.source === 'skill')
-                  .map((item) => String(item.name).replace(/^skill:/, '')).sort();
+                if (native.success !== true || !Array.isArray(commands))
+                  throw new Error('Inventaire des skills Pi indisponible.');
+                const loaded = commands
+                  .map(record)
+                  .filter((item) => item.source === 'skill')
+                  .map((item) => String(item.name).replace(/^skill:/, ''))
+                  .sort();
                 if (JSON.stringify(loaded) !== JSON.stringify([...skillNames].sort())) {
                   throw new Error('Les skills chargés par Pi ne correspondent pas à la sélection.');
                 }
@@ -200,7 +282,8 @@ async function runPiInSandbox({ root, directory, instructions, attempt = 1, skil
           signal.removeEventListener('abort', abort);
           if (signal.aborted) reject(signal.reason);
           else if (failure) reject(failure);
-          else if (!success || code !== 0) reject(new Error(`Pi s’est arrêté (${kind ?? code}) avant une fin RPC valide. Voir pi${suffix}.stderr.`));
+          else if (!success || code !== 0)
+            reject(new Error(`Pi s’est arrêté (${kind ?? code}) avant une fin RPC valide. Voir pi${suffix}.stderr.`));
           else resolve();
         });
         signal.addEventListener('abort', abort, { once: true });
