@@ -7,7 +7,7 @@ import type { Store } from '../db/store.ts';
 import type { Execution } from '../features/execution/execution.ts';
 import { ApprovalConflictError, approveRunPatch, rejectRunPatch } from '../features/projects/approval.ts';
 import { type Project, readProjects } from '../features/projects/registry.ts';
-import { identifier, readLibrary } from '../features/registry/registry.ts';
+import { identifier, modelId, readLibrary } from '../features/registry/registry.ts';
 import type { MacMonitor } from '../integrations/macmon.ts';
 import { ollamaStatus } from '../integrations/ollama-status.ts';
 import { processMetrics } from '../integrations/processes.ts';
@@ -22,7 +22,11 @@ const cursor = z
   .pipe(z.number().int().nonnegative());
 const runId = z.uuid();
 const projectIdSchema = z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/);
-const launch = z.strictObject({ workflowId: identifier, projectId: projectIdSchema.optional() });
+const launch = z.strictObject({
+  workflowId: identifier,
+  projectId: projectIdSchema.optional(),
+  model: modelId.optional(),
+});
 const stop = z.strictObject({});
 
 export function createApp(
@@ -98,7 +102,15 @@ export function createApp(
       agent.instructions,
       ...selected.map((skill) => `Skill ${skill.id}:\n${skill.instructions}`),
     ].join('\n\n');
-    const modelConfig = workflow.model ? library.models?.find((item) => item.id === workflow.model) : undefined;
+    const usesPi = workflow.steps.some((step) => step.kind === 'pi' || step.kind === 'project-pi');
+    if (result.data.model && !usesPi) {
+      return c.json({ error: 'Ce workflow déterministe n’utilise pas de modèle.' }, 400);
+    }
+    const requestedModel = result.data.model ?? workflow.model;
+    const modelConfig = requestedModel ? library.models?.find((item) => item.id === requestedModel) : undefined;
+    if (result.data.model && !modelConfig) {
+      return c.json({ error: 'Modèle non déclaré dans config/models.json.' }, 400);
+    }
     let projects: Project[] = [];
     if (workflow.fixture === 'project') {
       const registered = readProjects(join(root, 'data/projects.json'));

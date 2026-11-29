@@ -7,7 +7,7 @@ import type { Library, ModelDefinition } from '../../shared/contracts.ts';
 import { readProjects } from '../projects/registry.ts';
 
 export const identifier = z.string().regex(/^[a-z][a-z0-9-]{0,47}$/);
-const modelId = z.string().regex(/^[a-zA-Z0-9._-]+(?::[a-zA-Z0-9._-]+)?$/);
+export const modelId = z.string().regex(/^[a-zA-Z0-9._-]+(?::[a-zA-Z0-9._-]+)?$/);
 
 const modelSchema = z.strictObject({
   id: modelId,

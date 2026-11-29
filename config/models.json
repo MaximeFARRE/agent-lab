@@ -8,6 +8,24 @@
       "reasoning": false
     },
     {
+      "id": "qwen3.5:9b",
+      "contextWindow": 16384,
+      "maxTokens": 2048,
+      "reasoning": false
+    },
+    {
+      "id": "qwen2.5-coder:14b",
+      "contextWindow": 16384,
+      "maxTokens": 2048,
+      "reasoning": false
+    },
+    {
+      "id": "gemma4:12b",
+      "contextWindow": 16384,
+      "maxTokens": 2048,
+      "reasoning": false
+    },
+    {
       "id": "qwen3.5:4b",
       "contextWindow": 8192,
       "maxTokens": 1024,

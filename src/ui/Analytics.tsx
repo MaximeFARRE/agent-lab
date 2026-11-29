@@ -161,7 +161,12 @@ export function Analytics() {
                         {row.harness} · {row.skills.join(', ') || 'Sans skill'}
                       </small>
                     </td>
-                    <td>{show(result.successRate, ' %')}</td>
+                    <td>
+                      {show(result.successRate, ' %')}
+                      <small>
+                        {result.succeeded} / {result.completed}
+                      </small>
+                    </td>
                     <td>{show(result.tokensPerSuccess)}</td>
                     <td>{show(result.secondsPerSuccess, ' s')}</td>
                   </tr>

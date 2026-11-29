@@ -52,6 +52,7 @@ export function App() {
   const [ready, setReady] = useState(false);
   const [workflowId, setWorkflowId] = useState('');
   const [projectId, setProjectId] = useState('');
+  const [modelOverride, setModelOverride] = useState('');
   const [launching, setLaunching] = useState(false);
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
@@ -117,12 +118,13 @@ export function App() {
     setLocationState({ view: next, id: run });
   }
 
-  async function start(id: string, selectedProjectId?: string) {
+  async function start(id: string, selectedProjectId?: string, selectedModel?: string) {
     setLaunching(true);
     setError('');
     try {
-      const body: { workflowId: string; projectId?: string } = { workflowId: id };
+      const body: { workflowId: string; projectId?: string; model?: string } = { workflowId: id };
       if (selectedProjectId) body.projectId = selectedProjectId;
+      if (selectedModel) body.model = selectedModel;
       const launched = await post<{ id: string }>('/runs', body);
       setOffset(0);
       navigate('live', launched.id);
@@ -135,6 +137,8 @@ export function App() {
   }
 
   const workflow = library?.workflows.find((item) => item.id === workflowId) ?? library?.workflows[0];
+  const workflowUsesPi = Boolean(workflow?.steps.some((step) => step.kind === 'pi' || step.kind === 'project-pi'));
+  const selectedModel = modelOverride || workflow?.model || library?.models?.[0]?.id || '';
   const canLaunch = !launching && !active;
   const liveId = id ?? active?.id ?? newest?.id ?? null;
 
@@ -252,10 +256,33 @@ export function App() {
                     </select>
                   </>
                 )}
+                {workflowUsesPi && library?.models && library.models.length > 0 && (
+                  <>
+                    <label className="sr-only" htmlFor="model-picker">
+                      Modèle local
+                    </label>
+                    <select
+                      id="model-picker"
+                      value={selectedModel}
+                      onChange={(event) => setModelOverride(event.target.value)}
+                    >
+                      {library.models.map((item) => (
+                        <option value={item.id} key={item.id}>
+                          {item.id}
+                        </option>
+                      ))}
+                    </select>
+                  </>
+                )}
                 <button
                   className="primary"
                   onClick={() =>
-                    workflow && void start(workflow.id, workflow.fixture === 'project' ? projectId : undefined)
+                    workflow &&
+                    void start(
+                      workflow.id,
+                      workflow.fixture === 'project' ? projectId : undefined,
+                      workflowUsesPi && selectedModel ? selectedModel : undefined,
+                    )
                   }
                   disabled={!canLaunch || !workflow}
                 >
