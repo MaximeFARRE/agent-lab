@@ -46,7 +46,7 @@ with tempfile.TemporaryDirectory(prefix='git-isolation-', dir=local) as td:
     agent.mkdir(); scratch.mkdir()
     config = agent/'models.json'; config.write_text('{}')
     script = scratch/'probe.py'; script.write_text(probe)
-    params = {'HOME_ROOT': str(Path.home()), 'REPO': str(workspace), 'AGENT': str(agent),
+    params = {'REPO': str(workspace), 'AGENT': str(agent),
               'PI': str(root/'node_modules'), 'TMP': str(scratch), 'MODEL_CONFIG': str(config)}
     cmd = ['/usr/bin/sandbox-exec', '-f', str(root/'scripts/p0/synthetic.sb')]
     for name, value in params.items(): cmd += ['-D', f'{name}={value}']

@@ -13,17 +13,28 @@ export function System() {
   const [error, setError] = useState('');
   useEffect(() => {
     let stopped = false;
+    let inFlight = false;
+    const controller = new AbortController();
     const update = async () => {
-      try { const data = await api<SystemState>('/system'); if (!stopped) { setState(data); setError(''); } }
-      catch { if (!stopped) setError('Collecteur indisponible'); }
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        const data = await api<SystemState>('/system', { signal: controller.signal });
+        if (!stopped) { setState(data); setError(''); }
+      } catch {
+        if (!stopped && !controller.signal.aborted) setError('Collecteur indisponible');
+      } finally {
+        inFlight = false;
+      }
     };
     void update();
     const timer = window.setInterval(() => void update(), 5000);
-    return () => { stopped = true; window.clearInterval(timer); };
+    return () => { stopped = true; controller.abort(); window.clearInterval(timer); };
   }, []);
   const s = state?.sample;
+  const interval = state?.intervalSeconds ?? 5;
   return <div className="page">
-    <div className="page-heading"><div><h1>System</h1><p>Mesures locales de la machine entière · macmon · toutes les 5 secondes.</p></div></div>
+    <div className="page-heading"><div><h1>System</h1><p>Mesures locales de la machine entière · macmon · toutes les {interval} secondes.</p></div></div>
     {(error || state?.error) && <p className="banner" role="status">{error || state?.error}</p>}
     <div className="system-grid">
       <section className="panel"><div className="panel-heading"><Cpu size={18}/><h2>Activité</h2></div>

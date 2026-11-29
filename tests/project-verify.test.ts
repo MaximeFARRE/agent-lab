@@ -16,7 +16,7 @@ it('vérifie le dépôt synthétique, la permission et la configuration de origi
     git('init'); git('remote', 'add', 'origin', github);
     const cli = fileURLToPath(new URL('../scripts/projects.ts', import.meta.url));
     const command = (args: string[], input?: string) => execFileSync(process.execPath, [cli, ...args],
-      { cwd: path, input, encoding: 'utf8' });
+      { cwd: path, env: { ...process.env, AGENT_LAB_DATA_DIR: join(path, 'data') }, input, encoding: 'utf8' });
     command(['save'], JSON.stringify(project));
     expect(JSON.parse(command(['verify', 'fixture']))).toMatchObject({ canonicalPath: path, realExecutionAllowed: false });
     expect(JSON.parse(command(['plan', 'fixture'])).repositoryInspected).toBe(false);

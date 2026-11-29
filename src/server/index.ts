@@ -10,7 +10,7 @@ import { createApp } from './app.ts';
 import { MacMonitor } from '../integrations/macmon.ts';
 
 if (process.platform !== 'darwin' || !existsSync('/usr/bin/sandbox-exec')) {
-  throw new Error('La V0.1 synthétique requiert macOS et sandbox-exec.');
+  throw new Error('Agent Lab requiert macOS et sandbox-exec.');
 }
 process.umask(0o077);
 const root = realpathSync(fileURLToPath(new URL('../../', import.meta.url)));

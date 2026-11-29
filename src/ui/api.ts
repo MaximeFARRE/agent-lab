@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { isActive } from '../shared/contracts.ts';
 import type { Run, RunEvent, RunSummary } from '../shared/contracts.ts';
 
@@ -6,8 +6,18 @@ export type Page<T> = { items: T[]; more: boolean };
 
 export async function api<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await fetch(`/api${path}`, options);
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error || 'Le serveur local est indisponible.');
+  let data: unknown = null;
+  try {
+    data = await response.json();
+  } catch {
+    if (!response.ok) throw new Error('Le serveur local est indisponible.');
+    throw new Error('Réponse locale invalide.');
+  }
+  if (!response.ok) {
+    const message = data && typeof data === 'object' && 'error' in data && typeof data.error === 'string'
+      ? data.error : 'Le serveur local est indisponible.';
+    throw new Error(message);
+  }
   return data as T;
 }
 
@@ -26,6 +36,7 @@ export function useRun(id: string | null, onTerminal: () => void) {
   const [connection, setConnection] = useState<'idle' | 'connecting' | 'live' | 'retrying'>('idle');
   const [error, setError] = useState('');
   const [loadingOlder, setLoadingOlder] = useState(false);
+  const olderAbort = useRef<AbortController | null>(null);
 
   useEffect(() => {
     if (!id) return;
@@ -108,6 +119,7 @@ export function useRun(id: string | null, onTerminal: () => void) {
     return () => {
       closed = true;
       abort.abort();
+      olderAbort.current?.abort();
       window.clearTimeout(timer);
       stream?.close();
     };
@@ -116,14 +128,17 @@ export function useRun(id: string | null, onTerminal: () => void) {
   async function loadOlder() {
     const events = (older ?? recent).items;
     if (!id || !events.length || loadingOlder) return;
+    olderAbort.current?.abort();
+    const controller = new AbortController();
+    olderAbort.current = controller;
     setLoadingOlder(true);
     try {
-      const page = await api<Page<RunEvent>>(`/runs/${id}/events?before=${events[0].sequence}`);
-      if (page.items.length) setOlder(page);
+      const page = await api<Page<RunEvent>>(`/runs/${id}/events?before=${events[0].sequence}`, { signal: controller.signal });
+      if (!controller.signal.aborted && page.items.length) setOlder(page);
     } catch (error) {
-      setError((error as Error).message);
+      if (!controller.signal.aborted) setError((error as Error).message);
     } finally {
-      setLoadingOlder(false);
+      if (!controller.signal.aborted) setLoadingOlder(false);
     }
   }
 

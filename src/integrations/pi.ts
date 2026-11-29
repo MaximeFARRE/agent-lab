@@ -8,7 +8,7 @@ import type { RunEvent } from '../shared/contracts.ts';
 export const model = 'qwen3.5:4b';
 export const harness = 'Pi RPC 1.6.1';
 export const endpoint = 'http://127.0.0.1:19478';
-export const budget = 8 * 1024 * 1024;
+const budget = 8 * 1024 * 1024;
 const modelConfig = {
   providers: { local: { baseUrl: `${endpoint}/v1`, api: 'openai-completions', apiKey: 'local',
     models: [{ id: model, contextWindow: 8192, maxTokens: 1024, reasoning: false }] } },
@@ -200,7 +200,7 @@ async function runPiInSandbox({ root, directory, instructions, attempt = 1, skil
           signal.removeEventListener('abort', abort);
           if (signal.aborted) reject(signal.reason);
           else if (failure) reject(failure);
-          else if (!success || code !== 0) reject(new Error(`Pi s’est arrêté (${kind ?? code}) avant une fin RPC valide. Voir pi.stderr.`));
+          else if (!success || code !== 0) reject(new Error(`Pi s’est arrêté (${kind ?? code}) avant une fin RPC valide. Voir pi${suffix}.stderr.`));
           else resolve();
         });
         signal.addEventListener('abort', abort, { once: true });

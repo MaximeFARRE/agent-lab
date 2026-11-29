@@ -28,6 +28,9 @@ export function eventLabel(event: RunEvent) {
 export const clock = (date: string) => new Date(date).toLocaleTimeString('fr-FR', { hour12: false });
 export const dateTime = (date: string) => new Date(date).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
 export const number = (value: number | null | undefined) => value == null ? '—' : value.toLocaleString('fr-FR');
+export function metric(value: number | null | undefined, unit: string, maximumFractionDigits = 1) {
+  return value == null ? '—' : `${value.toLocaleString('fr-FR', { maximumFractionDigits })} ${unit}`;
+}
 
 export function duration(start: string, end: string | null, now = Date.now()) {
   const seconds = Math.max(0, Math.floor(((end ? new Date(end).getTime() : now) - new Date(start).getTime()) / 1000));

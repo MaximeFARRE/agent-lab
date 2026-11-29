@@ -51,7 +51,7 @@ with tempfile.TemporaryDirectory(prefix='p0-check-', dir=local) as td, tempfile.
     config.write_text('{}')
     script = tmp / 'probe.py'
     script.write_text(probe)
-    params = {'HOME_ROOT': str(Path.home()), 'REPO': str(target), 'AGENT': str(agent),
+    params = {'REPO': str(target), 'AGENT': str(agent),
               'PI': str(project / 'node_modules'), 'TMP': str(tmp), 'MODEL_CONFIG': str(config)}
     cmd = ['/usr/bin/sandbox-exec', '-f', str(project / 'scripts/p0/synthetic.sb')]
     for name, value in params.items():

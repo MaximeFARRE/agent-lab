@@ -1,8 +1,18 @@
-import { existsSync } from 'node:fs';
+import { accessSync, constants, statSync } from 'node:fs';
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { join } from 'node:path';
 
 import type { HardwareSample } from '../shared/contracts.ts';
+
+function isExecutableFile(path: string): boolean {
+  try {
+    if (!statSync(path).isFile()) return false;
+    accessSync(path, constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 function object(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
@@ -36,7 +46,7 @@ export class MacMonitor {
     if (process.env.AGENT_LAB_MACMON === 'off') { this.failure = 'Collecte macmon désactivée'; return; }
     const candidates = [...(process.env.PATH ?? '').split(':').filter(Boolean).map((part) => join(part, 'macmon')),
       join(this.root, '.local/p0-macmon/macmon/0.12.1/bin/macmon')];
-    const executable = candidates.find((path) => existsSync(path));
+    const executable = candidates.find(isExecutableFile);
     if (!executable) { this.failure = 'macmon indisponible'; return; }
     this.child = spawn('/usr/bin/sandbox-exec', ['-p', '(version 1)(allow default)(deny network*)', executable, 'pipe', '-i', '5000'], {
       stdio: ['pipe', 'pipe', 'pipe'], env: { PATH: '/usr/bin:/bin', LANG: 'C' },
@@ -47,12 +57,22 @@ export class MacMonitor {
       if (this.closed) return;
       buffer += chunk;
       if (buffer.length > 1024 * 1024) { this.failure = 'Sortie macmon excessive'; this.child?.kill(); return; }
-      const lines = buffer.split('\n'); buffer = lines.pop() ?? '';
+      const lines = buffer.split('\n');
+      buffer = lines.pop() ?? '';
       for (const line of lines) {
+        if (!line.trim()) continue;
+        let sample: HardwareSample | null;
         try {
-          const sample = parseMacmon(JSON.parse(line));
-          if (sample) { this.latest = sample; this.failure = null; this.onSample(sample); }
-        } catch { this.failure = 'Mesure macmon invalide'; }
+          sample = parseMacmon(JSON.parse(line));
+        } catch {
+          this.failure = 'Mesure macmon invalide';
+          continue;
+        }
+        if (sample) {
+          this.latest = sample;
+          this.failure = null;
+          try { this.onSample(sample); } catch { /* ignore sink error */ }
+        }
       }
     });
     this.child.stderr.resume();
@@ -60,5 +80,14 @@ export class MacMonitor {
     this.child.on('close', () => { this.child = undefined; this.failure ??= 'macmon arrêté'; });
   }
   current() { return { sample: this.latest, error: this.failure, intervalSeconds: 5 }; }
-  close() { this.closed = true; this.child?.kill('SIGTERM'); }
+  close() {
+    this.closed = true;
+    const child = this.child;
+    if (!child) return;
+    child.kill('SIGTERM');
+    const timer = setTimeout(() => {
+      if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+    }, 1000);
+    timer.unref();
+  }
 }

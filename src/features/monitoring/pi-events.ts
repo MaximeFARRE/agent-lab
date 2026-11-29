@@ -4,7 +4,7 @@ export function record(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
 }
 
-export function plainText(value: unknown, max = 4000) {
+function plainText(value: unknown, max = 4000) {
   if (!Array.isArray(value)) return undefined;
   const text = value.map(record).filter((block) => block.type === 'text' && typeof block.text === 'string')
     .map((block) => block.text).join('\n');

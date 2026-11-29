@@ -3,10 +3,26 @@ import { dirname, isAbsolute, normalize } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 
+const githubUrl = /^(?:https:\/\/github\.com\/|ssh:\/\/git@github\.com\/|git@github\.com:)([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)$/;
+
+function isValidPath(value: string): boolean {
+  if (value.includes('\0')) return false;
+  if (value.length > 1 && value.endsWith('/')) return false;
+  return isAbsolute(value) && normalize(value) === value;
+}
+
+function isValidGithubUrl(value: string): boolean {
+  const match = githubUrl.exec(value);
+  if (!match) return false;
+  const [, owner, rawRepo] = match;
+  const repo = rawRepo.endsWith('.git') ? rawRepo.slice(0, -4) : rawRepo;
+  return owner !== '.' && owner !== '..' && repo !== '.' && repo !== '..' && repo.length > 0;
+}
+
 const projectSchema = z.strictObject({
   id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/),
-  path: z.string().min(1).refine(p => isAbsolute(p) && normalize(p) === p, 'Chemin absolu normalisé requis'),
-  github: z.string().regex(/^(?:https:\/\/github\.com\/|ssh:\/\/git@github\.com\/|git@github\.com:)[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/),
+  path: z.string().min(1).refine(isValidPath, 'Chemin absolu normalisé requis'),
+  github: z.string().refine(isValidGithubUrl, 'URL GitHub valide requise'),
   permissions: z.strictObject({ read: z.boolean(), isolatedWrite: z.boolean(), commit: z.boolean(), push: z.boolean() }),
 }).refine(p => !p.permissions.isolatedWrite || p.permissions.read, 'Lecture requise pour écrire')
   .refine(p => !p.permissions.commit || p.permissions.isolatedWrite, 'Écriture isolée requise pour commiter')

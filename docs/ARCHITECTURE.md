@@ -1,6 +1,6 @@
 # Architecture et contrats
 
-**Statut :** la V0.2 exécute des scénarios documentaires et Git synthétiques. Le gate des projets réels et de l’automatisation nocturne reste fermé.
+**Statut :** la V0.3 exécute des scénarios documentaires et Git synthétiques avec observabilité locale ; la V0.4 (registre et isolation) est en cours. Le gate des projets réels et de l’automatisation nocturne reste fermé.
 
 L’ordre des jalons et leurs critères de passage sont définis dans [ROADMAP.md](ROADMAP.md).
 

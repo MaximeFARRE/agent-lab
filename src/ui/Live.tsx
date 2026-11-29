@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Activity, ArrowDown, ArrowUp, Bot, ChevronRight, CircleAlert, Clock3, Code2, GitFork, PanelRight, ShieldCheck, Square, Terminal, X } from 'lucide-react';
 import { isActive } from '../shared/contracts.ts';
 import type { Run, RunEvent, StepId } from '../shared/contracts.ts';
 import { post, useRun } from './api.ts';
-import { clock, dateTime, duration, eventLabel, labels, number } from './format.ts';
+import { clock, dateTime, duration, eventLabel, labels, metric, number } from './format.ts';
 import { Graph } from './Graph.tsx';
 
 export function Badge({ status }: { status: Run['status'] }) {
@@ -65,6 +65,11 @@ export function Live({ id, onTerminal }: { id: string; onTerminal: () => void })
     </section>
     {run.error && <p className="banner" role="alert"><CircleAlert size={17} />{run.error}</p>}
     {run.verdict && <section className="panel inspect-block" aria-label="Résultat final"><h3>Vérification indépendante : {run.verdict.passed === true ? 'réussie' : 'échouée'}</h3>
+      {run.verdict.checks !== null && typeof run.verdict.checks === 'object' && !Array.isArray(run.verdict.checks) && <dl>
+        {Object.entries(run.verdict.checks as Record<string, unknown>).map(([name, ok]) => <Fragment key={name}>
+          <dt>{name}</dt><dd>{ok === true ? 'Réussi' : ok === false ? 'Échoué' : String(ok)}</dd>
+        </Fragment>)}
+      </dl>}
       {run.report && <dl>
         <dt>Branche</dt><dd>{String(run.report.branch ?? 'Indisponible')}</dd>
         <dt>Suivi local</dt><dd>{String(run.report.upstream ?? 'Indisponible')}</dd>
@@ -141,13 +146,13 @@ export function Live({ id, onTerminal }: { id: string; onTerminal: () => void })
             {!run.usage && <p>Métriques indisponibles.</p>}
           </div>
           {run.agentObserved && <div className="inspect-block"><h3>Réponses du modèle</h3>
-            <dl><dt>Premier delta moyen</dt><dd>{number(run.timing?.firstTokenLatencyMs)} ms</dd>
-              <dt>Vitesse observée</dt><dd>{number(run.timing?.tokensPerSecond)} tokens/s</dd></dl>
+            <dl><dt>Premier delta moyen</dt><dd>{metric(run.timing?.firstTokenLatencyMs, 'ms')}</dd>
+              <dt>Vitesse observée</dt><dd>{metric(run.timing?.tokensPerSecond, 'tokens/s')}</dd></dl>
             <p>Latence : {run.timing?.latencySamples ?? 0}/{run.timing?.samples ?? 0} réponses ; vitesse : {run.timing?.speedSamples ?? 0}/{run.timing?.samples ?? 0}. Mesures Pi incluant les délais de transport.</p>
           </div>}
           {run.hardware?.samples > 0 && <div className="inspect-block"><h3>Machine entière</h3>
-            <dl><dt>Échantillons</dt><dd>{run.hardware.samples}</dd><dt>Énergie estimée</dt><dd>{number(run.hardware.systemEnergyJoules)} J</dd>
-              <dt>Durée couverte</dt><dd>{number(run.hardware.coveredSeconds)} s</dd></dl>
+            <dl><dt>Échantillons</dt><dd>{run.hardware.samples}</dd><dt>Énergie estimée</dt><dd>{metric(run.hardware.systemEnergyJoules, 'J')}</dd>
+              <dt>Durée couverte</dt><dd>{metric(run.hardware.coveredSeconds, 's')}</dd></dl>
             <p>Puissance système intégrée sur les intervalles observés ; ne représente pas la consommation de l’agent.</p>
           </div>}
         </>}
