@@ -66,7 +66,9 @@
 - [x] Vérifier permission de lecture, racine canonique, remote origin et empreinte de configuration avant et après simulation et préparation ; refuser les configurations ambiguës.
 - [x] Préparer sur demande explicite une copie indépendante des fichiers versionnables, sans métadonnées Git partagées. Refuser les conflits non résolus et les fichiers indirects ou spéciaux, et borner la taille ; voir les limites dans le README.
 - [x] Intégrer Sandbox Runtime au workflow Pi synthétique et vérifier la copie Git, les accès refusés, le proxy, le workflow documentaire, l’arrêt et la réconciliation après crash. Les limites des tests figurent dans [AUDIT.md](AUDIT.md#10-integration-synthetique-v04--29-novembre-2026).
-- [ ] Pilote : présenter ces preuves et obtenir l’autorisation explicite avant préparation ou opération sur un dépôt réel. L’exécution d’agents sur un dépôt réel n’est pas implémentée ; elle nécessite l’intégration des usages V0.5/V0.6 et leurs propres contrôles.
+- [ ] Pilote : présenter ces preuves et obtenir l’autorisation explicite avant préparation ou opération sur un dépôt réel. Les chemins présents pour les usages V0.5/V0.6 nécessitent leurs propres contrôles avant toute utilisation réelle.
+
+**Écart à traiter avant tout pilote :** le code contient déjà des workflows Git L0 et de proposition de README sur projets enregistrés, avec application du README après approbation. Leur existence ne valide pas le gate ci-dessus et n’autorise pas leur utilisation sur des projets réels. Les tests disponibles utilisent des dépôts synthétiques ; l’isolation et les permissions adaptées aux usages réels restent à démontrer.
 
 ## V0.5 — Git Guardian opérationnel
 

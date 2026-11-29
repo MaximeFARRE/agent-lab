@@ -1,6 +1,8 @@
 # Agent Lab
 
-Laboratoire personnel d’agents autonomes, local et piloté par fichiers. La V0.4 prépare le registre des projets, la simulation et une copie isolée, avec des workflows toujours limités aux fixtures synthétiques.
+![Node.js](https://img.shields.io/badge/Node.js-24.15%2B%20%7C%2026-339933?logo=nodedotjs&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-7-3178C6?logo=typescript&logoColor=white) ![Local](https://img.shields.io/badge/ex%C3%A9cution-locale-6d5dfc)
+
+Laboratoire personnel d’agents autonomes, local et piloté par fichiers. Le registre des projets, la simulation et la copie isolée complètent les workflows synthétiques et l’observabilité locale.
 
 Les projets réels et la planification nocturne restent verrouillés. Voir les [résultats d’isolation P0](docs/AUDIT.md#8-isolation-et-gates--26-novembre-2026) et les [vérifications V0.1](docs/ROADMAP.md#v01--fondations-et-première-tranche-verticale).
 
@@ -10,7 +12,7 @@ Prérequis pour le scénario testé sur macOS :
 
 - Node.js 24.15+ ou 26, installé à un emplacement lisible par `sandbox-exec`, par exemple via Homebrew. Vérification locale sur Node 26.0.0.
 - Python 3 à `/usr/bin/python3` et `/usr/bin/sandbox-exec`.
-- Ollama dans le `PATH` et le modèle local `qwen3.5:4b` déjà présent dans le magasin Ollama du compte (`~/.ollama/models`).
+- Ollama dans le `PATH` et le modèle local configuré déjà présent dans le magasin Ollama du compte (`~/.ollama/models`).
 - Pour le suivi matériel : macmon dans le `PATH` ou le binaire P0 local sous `.local/p0-macmon/macmon/0.12.1/bin/macmon`. Sans lui, les mesures sont indisponibles. `AGENT_LAB_MACMON=off npm start` désactive la collecte.
 
 Depuis la racine du dépôt, installer les dépendances et compiler l’interface :
@@ -28,13 +30,13 @@ npm start
 
 Ouvrir [Agent Lab](http://127.0.0.1:4173), choisir **Auditer Git** ou **Corriger la documentation**, puis cliquer sur **Lancer**. Dans **Live**, sélectionner une étape ou une trace pour l’inspecter. **Arrêter** interrompt l’exécution active. **History** permet de consulter les exécutions conservées. Arrêter avec Ctrl+C.
 
-Les modèles locaux autorisés sont déclarés dans [config/models.json](config/models.json) et sélectionnables par workflow via le champ optionnel `model`.
+Les modèles locaux autorisés sont déclarés dans [config/models.json](config/models.json) ; le modèle par défaut est `bonsai-2.5:27b-q2_0`. Un workflow peut préciser `model` et Live permet aussi de sélectionner un modèle pour une exécution. Le modèle choisi doit déjà être installé ; aucun téléchargement n’est lancé automatiquement.
 
 L’installation initiale des dépendances peut nécessiter Internet. À l’exécution, l’interface est servie localement, Pi dialogue uniquement avec Ollama sur `127.0.0.1:19478`, et la commande de démarrage ne télécharge aucun modèle. Le port `4173` est réservé à Agent Lab. En développement, lancer aussi `npm run dev` et ouvrir [Vite](http://127.0.0.1:5173).
 
 ## Définitions et données
 
-Les workflows sont des fichiers JSON dans `workflows/` ; les exemples [documentation](workflows/greeting-doc.json) et [Git](workflows/git-guardian.json) montrent les deux compositions prises en charge. Le nom du fichier fournit l’identifiant. Les étapes définissent identifiant, libellé, description et capacité ; leurs identifiants sont libres et le graphe les affiche dans l’ordre. Les capacités et fixtures restent limitées aux deux scénarios synthétiques intégrés : un nouveau type d’action ou une autre cible demande du code et une validation de sécurité.
+Les workflows sont des fichiers JSON dans `workflows/` ; les exemples [documentation](workflows/greeting-doc.json) et [Git](workflows/git-guardian.json) montrent les deux compositions synthétiques. Le nom du fichier fournit l’identifiant. Les étapes définissent identifiant, libellé, description et capacité ; leurs identifiants sont libres et le graphe les affiche dans l’ordre. Les deux scénarios synthétiques intégrés sont les parcours de référence ; un nouveau type d’action demande du code et une validation de sécurité.
 
 Les agents sont des fichiers Markdown dans `agents/`. Un workflow peut sélectionner explicitement des skills `skills/<identifiant>/SKILL.md`. Leurs fichiers sont copiés dans le dossier isolé, chargés explicitement par Pi et leurs contenus sont également inclus dans la consigne enregistrée ; les autres skills et les ressources annexes ne sont pas chargés. Le workflow documentaire peut tenter au maximum deux corrections, chacune évaluée indépendamment. Git Guardian n’utilise ni LLM, ni shell fourni par l’agent, ni fetch ; la divergence concerne les dernières références locales.
 
@@ -62,7 +64,7 @@ node scripts/projects.ts remove fixture
 
 Après autorisation explicite d’un pilote, `node scripts/projects.ts prepare <id> --autoriser-pilote` crée sous `data/workspaces/` une copie indépendante des fichiers suivis présents et des fichiers non suivis non ignorés, sous réserve des permissions de lecture et d’écriture isolée. Aucun fichier `.git` n’est partagé. Les conflits Git non résolus, les liens, les fichiers spéciaux et les fichiers de plus de 10 Mio sont refusés ; la copie est limitée à 5 000 chemins et 100 Mio. Elle reflète les fichiers du répertoire de travail, pas le contenu de l’index Git ; elle ne fournit pas de snapshot atomique si le projet change en même temps. Elle peut contenir des secrets déjà présents dans les fichiers versionnables : aucun contrôle de secrets ni push n’est exécuté à cette étape. Les fichiers restent locaux sous `data/` et peuvent être supprimés manuellement après usage.
 
-Cette préparation ne lance aucun agent sur le projet. Les permissions ne permettent pas encore aux workflows Pi ou Git Guardian de fonctionner sur les projets réels : le pilote et l’activation de ces opérations demandent ton autorisation et une intégration adaptée.
+Cette préparation ne lance aucun agent. Le code contient aussi un audit Git L0 sur projets enregistrés et un workflow Pi proposant un diff de `README.md` sur une copie isolée : l’approbation applique le fichier au projet source après contrôle de son empreinte. Ces capacités sont présentes dans le code, mais leur utilisation sur des projets réels reste interdite par le gate actuel ; leur présence ne constitue pas une validation de sécurité ni une autorisation. Voir [Architecture](docs/ARCHITECTURE.md#7-sécurité-locale).
 
 ## Mesures et statistiques
 

@@ -13,10 +13,10 @@ L’ordre des jalons et leurs critères de passage sont définis dans [ROADMAP.m
 | API locale | Hono, REST, SSE pour le flux d’événements | Retenu |
 | Données | `node:sqlite`, JSONL, fichiers texte et Zod | En service |
 | Moteur | Orchestration locale minimale autour de Pi RPC 1.6.1 | En service sur fixture synthétique |
-| Harness local | Pi RPC et Ollama avec `qwen3.5:4b` | Modèle et endpoint fixés pour la V0.1 |
+| Harness local | Pi RPC et Ollama ; modèles dans `config/models.json` | Sélection locale par workflow ou exécution ; V0.1 testée avec `qwen3.5:4b` |
 | Archon | Non retenu comme dépendance initiale | Évalué en P0 |
 | CLI distantes | Codex / Claude Code, modes non interactifs officiels | Opt-in, intégration et quotas à vérifier |
-| Collecteurs | ccusage, macmon sur Apple Silicon | Retenus sous réserve de compatibilité |
+| Collecteur | macmon sur Apple Silicon | Mesures locales en mémoire ; ccusage retiré de l’application |
 | Tests | Vitest, Playwright ; contrôle imports, types, lint et code mort | Progressif |
 | Recherche | Python, Promptfoo, GEPA selon besoin | Ultérieur |
 
@@ -35,7 +35,7 @@ flowchart TD
   E --> P[Pi RPC / modèle local]
   E -. autorisation explicite .-> R[Codex / Claude Code]
   E --> M[Monitoring]
-  H[macmon / ccusage] --> M
+  H[macmon] --> M
   M --> D[(SQLite + traces JSONL)]
   D --> S[Analytics]
   S --> A
@@ -86,7 +86,7 @@ Arborescence indicative ; créer les dossiers seulement quand un besoin existe. 
 | Définitions | Fichiers texte versionnés, config native |
 | État de l’exécution | Moteur ; projection SQLite réconciliée |
 | Événement brut | Interface/journal du moteur ou harness |
-| Consommation | Événement natif quand disponible ; ccusage pour rapprochement historique, sans addition aveugle |
+| Consommation | Événement natif quand disponible ; aucun rapprochement ccusage actuel |
 | Mesures matérielles | Collecteur local |
 | Métriques agrégées | Calcul à partir des données normalisées |
 
@@ -108,13 +108,14 @@ Routes actuelles :
 | `GET /api/system` | Dernière mesure globale et état local disponible des processus et d’Ollama |
 | `GET /api/analytics` | Projection des 500 dernières exécutions au maximum |
 | `GET /api/runs?offset=0` | Historique par pages de 30 |
-| `POST /api/runs` | Objet JSON strict avec `workflowId` découvert dans le registre |
+| `POST /api/runs` | Objet JSON strict : `workflowId`, éventuellement `projectId` et `model` déclarés |
+| `POST /api/runs/:id/approve` / `reject` | Accepter ou rejeter une proposition de README en attente |
 | `GET /api/runs/:id` | Instantané, états et usage rapporté |
 | `POST /api/runs/:id/stop` | Objet JSON vide |
 | `GET /api/runs/:id/events?before=<séquence>` | Jusqu’à 75 événements précédant le curseur |
 | `GET /api/runs/:id/stream?after=<séquence>` | SSE `trace` avec identifiant SQLite. `Last-Event-ID` l’emporte sur `after` |
 
-Les étapes déclaratives suivent actuellement deux combinaisons de capacités autorisées ; les fichiers sélectionnent les agents et skills sans ajouter de commande ni de chemin. Les instructions et skills sélectionnés sont enregistrés dans SQLite. L’événement de provenance conserve la version Node, les empreintes des principaux fichiers exécutables et de configuration et, si disponible, celle du manifeste Ollama local. L’empreinte globale inclut ces éléments, mais ne garantit pas la reproduction exacte du modèle effectivement chargé, du runtime ou du système.
+Les étapes déclaratives comprennent deux parcours synthétiques et deux parcours pour projets enregistrés ; les fichiers sélectionnent les agents et skills sans ajouter de commande ni de chemin. Les instructions et skills sélectionnés sont enregistrés dans SQLite. L’événement de provenance conserve la version Node, les empreintes des principaux fichiers exécutables et de configuration et, si disponible, celle du manifeste Ollama local. L’empreinte globale inclut ces éléments, mais ne garantit pas la reproduction exacte du modèle effectivement chargé, du runtime ou du système.
 
 Le navigateur relit la projection à la connexion et à l’arrivée de traces. Le serveur termine le flux d’une exécution terminale après avoir livré les événements restants. La reprise après un crash réconcilie les exécutions actives en `interrupted`. Un arrêt demandé passe par l’abandon RPC puis la terminaison bornée du processus. Le statut final est écrit après sa sortie.
 
@@ -128,9 +129,9 @@ Planification : utiliser le moteur ou le planificateur système (macOS : launchd
 
 ## 7. Sécurité locale
 
-Le registre local `data/projects.json` conserve les chemins, remotes et permissions déclarés. `plan` ne lit pas le dépôt ; `verify` et `simulate` sont explicitement invoqués, vérifient la permission de lecture, la racine canonique, la configuration Git et son empreinte ; la simulation n’effectue aucune écriture ou opération réseau. Après invocation explicite avec l’autorisation du pilote, `prepare` exige aussi l’écriture isolée et crée une copie indépendante des fichiers versionnables dans `data/workspaces/`, sans métadonnées Git partagées. Les limites de copie et de concurrence figurent dans le README. Les workflows ne prennent pas encore ces copies comme entrée : aucun run réel n’est ouvert.
+Le registre local `data/projects.json` conserve les chemins, remotes et permissions déclarés. `plan` ne lit pas le dépôt ; `verify` et `simulate` sont explicitement invoqués, vérifient la permission de lecture, la racine canonique, la configuration Git et son empreinte ; la simulation n’effectue aucune écriture ou opération réseau. Après invocation explicite avec l’autorisation du pilote, `prepare` exige aussi l’écriture isolée et crée une copie indépendante des fichiers versionnables dans `data/workspaces/`, sans métadonnées Git partagées. Les limites de copie et de concurrence figurent dans le README. Le code comporte aussi un audit Git L0 de projets enregistrés et un workflow documentaire qui prépare sa propre copie, propose un diff de README puis attend une approbation ; l’application vérifie les empreintes avant remplacement du README source. Ces chemins existent techniquement, mais le gate des projets réels reste fermé : leur présence ne vaut ni validation ni autorisation. Les tests correspondants utilisent des dépôts synthétiques.
 
-Les définitions strictes et l’API refusent les chemins de projet, commandes et horaires. Les deux capacités synthétiques utilisent soit les fichiers P0 aux octets vérifiés, soit un dépôt Git créé dans le dossier de run. Les commandes Git sont fixées par le code. Pi est lancé sous Sandbox Runtime avec refus de lecture à la racine et exceptions pour son runtime, écriture bornée aux dossiers synthétiques et réseau via proxy limité au modèle local ; les seuls outils exposés lisent les fichiers de la fixture et éditent son README. Le port fixe impose un seul superviseur et un index SQLite interdit deux exécutions actives. Ces garanties concernent la tranche synthétique et les limites d’[AUDIT.md](AUDIT.md#10-integration-synthetique-v04--29-novembre-2026).
+Les définitions strictes et l’API refusent les chemins de projet arbitraires, commandes et horaires ; les projets sont désignés par leur identifiant enregistré. Les deux capacités synthétiques utilisent soit les fichiers P0 aux octets vérifiés, soit un dépôt Git créé dans le dossier de run. Les commandes Git sont fixées par le code. Pi est lancé sous Sandbox Runtime avec refus de lecture à la racine et exceptions pour son runtime, écriture bornée aux dossiers synthétiques et réseau via proxy limité au modèle local ; les seuls outils exposés lisent les fichiers de la fixture et éditent son README. Le port fixe impose un seul superviseur et un index SQLite interdit deux exécutions actives. Ces garanties concernent la tranche synthétique et les limites d’[AUDIT.md](AUDIT.md#10-integration-synthetique-v04--29-novembre-2026).
 
 
 | Niveau | Accès |
